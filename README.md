@@ -105,8 +105,8 @@ O relatório é um JSON com `summary` e uma lista `items`. Cada item traz `id`, 
 
 O workflow [`gate.yml`](.github/workflows/gate.yml) roda em todo push e pull request, uma vez em `production` e outra em `development`:
 
-- execução aprovada na `main`: LINK_VERDE
-- execução reprovada por um PR que desfaz a correção do INC-01: LINK_VERMELHO
+- execução aprovada na `main`: [execução 51820439072](https://github.com/juvery/desafio-arquitetura-era-ia-2/actions/runs/51820439072)
+- execução reprovada por um PR que desfaz a correção do INC-01: [execução 51820485081](https://github.com/juvery/desafio-arquitetura-era-ia-2/actions/runs/51820485081), do [PR 1](https://github.com/juvery/desafio-arquitetura-era-ia-2/pull/1), que não será mesclado
 
 ## Mapa de decisões
 
