@@ -8,7 +8,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import cache, config, db, llm
+from . import cache, config, db, llm, policy
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -30,7 +30,8 @@ def parse_markdown(text: str, fallback_title: str) -> tuple[str, str]:
     return title, body.strip()
 
 
-def chunk(title: str, content: str) -> list[str]:
+def split_sections(title: str, content: str) -> list[tuple[str, str]]:
+    """As seções do documento, cada uma com a linha de título que acompanha os trechos dela."""
     sections: list[tuple[str, list[str]]] = [("", [])]
     for line in content.splitlines():
         if line.startswith("## "):
@@ -38,12 +39,13 @@ def chunk(title: str, content: str) -> list[str]:
         elif not line.startswith("# "):
             sections[-1][1].append(line)
 
+    bodies = [(section, "\n".join(lines).strip()) for section, lines in sections]
+    return [(f"# {title} | {section}" if section else f"# {title}", body) for section, body in bodies if body]
+
+
+def chunk(title: str, content: str) -> list[str]:
     chunks = []
-    for section, lines in sections:
-        body = "\n".join(lines).strip()
-        if not body:
-            continue
-        header = f"# {title} | {section}" if section else f"# {title}"
+    for header, body in split_sections(title, content):
         current = ""
         for paragraph in body.split("\n\n"):
             if current and len(current) + len(paragraph) > config.CHUNK_MAX_CHARS:
@@ -80,6 +82,11 @@ def revoke(tenant_id: str, doc_id: str) -> dict | None:
 
 
 def upsert_document(conn: psycopg.Connection, tenant_id: str, doc_id: str, title: str, content: str) -> None:
+    """A única porta de entrada da base: guarda o que o leitor vê e recusa o que a política não aceita."""
+    title, content = policy.visible(" ".join(title.split())), policy.visible(content)
+    for header, body in split_sections(title, content):
+        if reason := policy.violation(f"{header}\n{body}"):
+            raise policy.Rejected(f"a seção \"{header.removeprefix('# ')}\" {reason}")
     conn.execute(
         "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
         "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content, "
@@ -151,5 +158,8 @@ def seed() -> None:
         with changing(tenant_dir.name) as conn:
             for path in sorted(tenant_dir.glob("*.md")):
                 title, body = parse_markdown(path.read_text(encoding="utf-8"), path.stem)
-                upsert_document(conn, tenant_dir.name, path.stem, title, body)
+                try:
+                    upsert_document(conn, tenant_dir.name, path.stem, title, body)
+                except policy.Rejected as e:
+                    log.error("carga inicial: %s/%s recusado: %s", tenant_dir.name, path.stem, e)
             reindex(conn, tenant_dir.name)

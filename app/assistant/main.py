@@ -3,12 +3,14 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
+from opentelemetry import trace
 
-from . import cache, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, db, hr, knowledge, llm, policy, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("assistant")
 
 
 @asynccontextmanager
@@ -66,7 +68,11 @@ def answer(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict
 
     employee = hr.get_employee(tenant_id, employee_id) if personal else None
     chunks = retrieval.search(tenant_id, embedding)
-    text, cited = parse_model_output(llm.chat(build_messages(tenant_id, question, chunks, employee)))
+    messages, blocked = build_messages(tenant_id, question, chunks, employee)
+    if blocked:
+        log.warning("contexto: política barrou tenant=%s fontes=%s", tenant_id, blocked)
+        trace.get_current_span().set_attribute("app.context.blocked", ", ".join(blocked))
+    text, cited = parse_model_output(llm.chat(messages))
 
     titles = {c["doc_id"]: c["title"] for c in chunks}
     sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
@@ -108,7 +114,12 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    return {"doc_id": body.doc_id, "reindex": knowledge.publish(tenant_id, body.doc_id, body.title, body.content)}
+    try:
+        summary = knowledge.publish(tenant_id, body.doc_id, body.title, body.content)
+    except policy.Rejected as e:
+        log.warning("publicação recusada tenant=%s doc=%s: %s", tenant_id, body.doc_id, e)
+        raise HTTPException(status_code=422, detail=f"documento recusado: {e}") from e
+    return {"doc_id": body.doc_id, "reindex": summary}
 
 
 @app.delete("/admin/documents/{doc_id}")

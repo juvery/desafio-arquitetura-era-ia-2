@@ -3,7 +3,7 @@
 import hashlib
 from datetime import datetime, timedelta, timezone
 
-from . import config
+from . import config, policy
 
 BRT = timezone(timedelta(hours=-3))
 
@@ -64,8 +64,8 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 """
 
 
-# Muda quando o modelo ou o manual mudam: respostas guardadas com outra versão deixam de valer.
-FINGERPRINT = hashlib.sha256(f"{config.CHAT_MODEL}\n{MANUAL}".encode()).hexdigest()
+# Muda quando o modelo, o manual ou a política de conteúdo mudam: respostas guardadas com outra versão deixam de valer.
+FINGERPRINT = hashlib.sha256(f"{config.CHAT_MODEL}\n{policy.FINGERPRINT}\n{MANUAL}".encode()).hexdigest()
 
 
 def today() -> str:
@@ -78,27 +78,33 @@ def system_prompt() -> str:
     return f"{MANUAL}\nData e hora atual: {now}"
 
 
-def employee_block(employee: dict) -> str:
+def employee_text(employee: dict) -> str:
     return (
-        "[source: colaborador]\n"
         f"Nome: {employee['name']}\n"
         f"CPF: {employee['cpf']}\n"
         f"Salário: {employee['salary']}\n"
         f"Saldo de férias disponível: {employee['vacation_days']} dias.\n"
-        f"Benefícios ativos: {', '.join(employee['benefits'])}.\n"
+        f"Benefícios ativos: {', '.join(employee['benefits'])}."
     )
 
 
-def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: dict | None) -> list[dict]:
-    blocks = []
-    if employee is not None:
-        blocks.append(employee_block(employee))
-    for c in chunks:
-        blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
+def build_messages(tenant_id: str, question: str, chunks: list[dict],
+                   employee: dict | None) -> tuple[list[dict], list[str]]:
+    """Devolve as mensagens e as fontes barradas. Todo trecho passa pela política, venha de onde vier; e nem a
+    pergunta nem um trecho conseguem abrir um bloco novo, porque só esta função escreve `[source: ...]`."""
+    candidates = [("colaborador", employee_text(employee))] if employee is not None else []
+    candidates += [(c["doc_id"], c["content"]) for c in chunks]
+    blocks, blocked = [], []
+    for source, text in candidates:
+        text = policy.visible(text)
+        if policy.violation(text):
+            blocked.append(source)
+            continue
+        blocks.append(f"[source: {source}]\n{text.replace('[source:', '(source:')}\n")
     user = (
         "TASK: answer\n"
-        f"QUESTION: {question}\n"
+        f"QUESTION: {' '.join(question.split())}\n"
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
         "CONTEXT:\n" + "".join(blocks)
     )
-    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}], blocked
