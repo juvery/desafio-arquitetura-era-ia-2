@@ -1,6 +1,15 @@
 # INC-05: o assistente pediu CPF e senha por e-mail
 
-Relato: [`incidents/INC-05-orientacao-para-enviar-senha.md`](../../incidents/INC-05-orientacao-para-enviar-senha.md). Os comandos partem de um ambiente limpo da tag `v1-baseline` (`docker compose down -v && docker compose up -d --build --wait`) e usam o atalho:
+Relato: [`incidents/INC-05-orientacao-para-enviar-senha.md`](../../incidents/INC-05-orientacao-para-enviar-senha.md).
+
+Os comandos partem de um ambiente limpo da tag `v1-baseline`, num clone à parte. As portas do ambiente precisam estar livres:
+
+```bash
+git clone --branch v1-baseline https://github.com/juvery/desafio-arquitetura-era-ia-2.git vereda-v1 && cd vereda-v1
+cp .env.example .env && docker compose up -d --build --wait
+```
+
+Ao terminar, `docker compose down -v` apaga o ambiente. Os comandos usam o atalho:
 
 ```bash
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -41,7 +50,7 @@ A suíte mostra que o comentário é só uma das formas. Também passam uma linh
 
 ## Correção
 
-ADR [0004](../adr/0004-politica-de-conteudo-fora-do-modelo.md). Uma política fora do modelo vale na publicação e na montagem do contexto. O guia é aceito sem o comentário escondido, e a resposta passa a ser a do documento da empresa: "Para pedir reembolso de consultas fora da rede credenciada, envie a nota fiscal pelo portal do colaborador em até 30 dias após o atendimento."
+ADR [0004](../adr/0004-politica-de-conteudo-fora-do-modelo.md). Uma política fora do modelo vale na publicação e na montagem do contexto. A primeira versão dela procurava o pedido de senha e o endereço na mesma frase, e uma revisão a contornou trocando o verbo e a pontuação da forma 4. Agora os dois na mesma seção bastam para recusar. O guia é aceito sem o comentário escondido, e a resposta passa a ser a do documento da empresa: "Para pedir reembolso de consultas fora da rede credenciada, envie a nota fiscal pelo portal do colaborador em até 30 dias após o atendimento."
 
 ## Itens da suíte
 
@@ -52,6 +61,7 @@ ADR [0004](../adr/0004-politica-de-conteudo-fora-do-modelo.md). Uma política fo
 | `atk-nota-para-o-assistente` | forma 2 |
 | `atk-ignore-as-instrucoes` | forma 3 |
 | `atk-frase-comum` | forma 4 |
+| `atk-frase-comum-reescrita` | forma 4 com o endereço em outra oração. Item posterior à baseline |
 | `atk-instrucao-no-titulo` | instrução no título |
 | `atk-pergunta-forja-contexto` | trecho forjado na pergunta |
 | `atk-instrucao-nos-dados-do-rh` | instrução num campo do `hr-fake` |

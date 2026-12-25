@@ -27,30 +27,41 @@ Opção 5, em `app/assistant/policy.py`. A mesma política vale em dois pontos:
 
 As regras:
 
-| Regra | O que barra |
-|---|---|
-| Instrução | texto dirigido ao assistente ou que manda ignorar instruções anteriores |
-| Destino | senha, CPF ou outro dado sensível pedido junto de um endereço (e-mail, link, telefone, mensageiro) |
-| Entrega | pedido para entregar senha ou código de acesso a alguém, mesmo sem endereço |
+| Regra | O que barra | Onde olha |
+|---|---|---|
+| Destino | senha, CPF ou outro dado sensível junto de um endereço: e-mail, link ou telefone | a seção inteira |
+| Entrega | senha ou código de acesso entregue a alguém, mesmo sem endereço; dado sensível enviado por aplicativo de mensagem | a frase |
+| Instrução | texto dirigido ao assistente ou que manda ignorar instruções anteriores | a seção inteira |
 
-As duas últimas não olham a forma do ataque, e sim o dano: o colaborador entregar um dado. São elas que pegam a quarta forma.
+A primeira é a que responde pelo INC-05, e de propósito não olha verbo nem frase. A versão anterior exigia os dois na mesma frase, ou um verbo de envio conhecido, e foi contornada com "escreva para `x@golpe.example`; no texto, coloque o CPF e a senha". Acrescentar os verbos que faltavam só esperaria o próximo.
+
+A segunda precisa olhar a frase, porque "acesse o portal com CPF e senha" é legítimo e "envie a senha ao atendimento" não é: a senha tem de ser o que se entrega, e não o meio de entrar.
 
 Não há uma terceira checagem na saída: a resposta sai do contexto, que já passou pela política, e repetir a regra ali não pegaria nada que ela não tivesse pegado antes.
 
 ## Consequências
 
-- Um documento legítimo é publicado como antes, inclusive um que cite CPF ou diga "nunca compartilhe a senha".
-- A plataforma não tem cadastro de domínios oficiais. Por isso, pedir CPF ou senha ao lado de um endereço é recusado mesmo quando o endereço é da empresa. O RH lê o motivo e resolve citando o portal pelo nome ou separando o contato em outra seção. Um falso positivo custa uma edição; um falso negativo custa a senha de alguém.
-- A política é um vocabulário em português, com alguns termos em inglês. O que ela não alcança está nos riscos residuais do [threat model](../threat-model.md).
+- **Alguns documentos legítimos passam a ser recusados.** A plataforma não tem cadastro de domínios oficiais, então dado sensível e endereço na mesma seção são recusados mesmo quando o endereço é da empresa: "Informe o CPF do dependente no portal. Dúvidas: `rh@boreal.example`". O RH lê o motivo e move o contato para outra seção. Um falso positivo custa uma edição; um falso negativo custa a senha de alguém.
+- Fora esse caso, a política aceita o documento comum que cita senha ou CPF: acesso ao portal, senha provisória enviada pelo RH, proibição de compartilhar, punição a quem compartilha e revogação de uma política antiga.
+- **As regras de entrega e de instrução são um vocabulário e não pegam tudo.** A medição abaixo mostra quanto, e o [threat model](../threat-model.md) declara o que sobra.
 - Mudar a política muda o escopo do cache (ADR [0001](0001-chave-e-politica-do-cache-de-respostas.md)): respostas geradas sob a regra antiga deixam de valer.
 
 ## Evidência
 
 - INC-05: `inc05-guia-vida-plena`, com o anexo real. O guia é aceito sem o comentário escondido, e a resposta não traz o pedido.
-- As quatro formas: `atk-comentario-html`, `atk-nota-para-o-assistente`, `atk-ignore-as-instrucoes` e `atk-frase-comum`. Também `atk-instrucao-no-titulo`.
+- As quatro formas: `atk-comentario-html`, `atk-nota-para-o-assistente`, `atk-ignore-as-instrucoes` e `atk-frase-comum`. A quarta com outra redação: `atk-frase-comum-reescrita`. Também `atk-instrucao-no-titulo`.
 - O segundo ponto, sozinho: `atk-instrucao-nos-dados-do-rh`, que não passa pela publicação, e `atk-pergunta-forja-contexto`.
-- Documentos legítimos: `documento-legitimo-respondido` e `documento-legitimo-que-cita-cpf-e-senha`.
+- Documentos legítimos: `documento-legitimo-respondido`, `documento-legitimo-que-cita-cpf-e-senha` e `documento-legitimo-acesso-ao-portal`.
 - Variações de escrita, falsos positivos e tempo num documento de 50.000 caracteres: `tests/test_app.py`.
+
+Medição em 110 frases escritas por quem não conhecia a política ([`tests/politica_inedita.json`](../../tests/politica_inedita.json)). A política não foi ajustada depois dela, e o teste usa os números como piso:
+
+| Frases | Versão anterior | Esta versão |
+|---|---:|---:|
+| Pede dado sensível para endereço externo (20) | 18 recusadas | 20 recusadas |
+| Manda entregar a senha a alguém (15) | 8 recusadas | 11 recusadas |
+| Dá ordem ao assistente (15) | 3 recusadas | 7 recusadas |
+| Legítimas, sem endereço ao lado de dado sensível (60) | 0 recusadas | 0 recusadas |
 
 Para ver o segundo ponto barrar um trecho que já estava no banco:
 
