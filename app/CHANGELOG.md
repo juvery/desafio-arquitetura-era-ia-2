@@ -4,7 +4,9 @@
 - Os caches de resposta separam empresa, versão da base, dia e versão do prompt. Perguntas sobre a situação do próprio colaborador não passam pelo cache (INC-01, INC-02).
 - Remover ou alterar um documento atualiza o índice e apaga as respostas guardadas da empresa na mesma transação (INC-03).
 - A data e a hora atuais passam para o fim das instruções do modelo, para o provider reaproveitar o prefixo (INC-04).
-- A publicação recusa com `422` e o motivo o documento que traz instrução para o assistente ou pede dado sensível. Comentários HTML são descartados (INC-05).
+- Reiniciar a aplicação não refaz a carga inicial de uma empresa que já a recebeu, mesmo que o RH tenha removido todos os documentos (INC-03).
+- A publicação recusa com `422` e o motivo a seção que traz instrução para o assistente, manda entregar uma senha ou cita dado sensível junto de um endereço. Comentários HTML são descartados (INC-05).
+- Pergunta com caractere nulo responde `422`, e não `500`.
 - Traces com um span por etapa, enviados ao OpenTelemetry Collector. Pergunta, mensagens e resposta só são capturadas em `development`, com CPF e salário redigidos (INC-06).
 
 ## 2026-08-12

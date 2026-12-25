@@ -6,6 +6,7 @@ Sai com 0 só quando nenhum item reprova. As regras estão em docs/adr/0006.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -58,7 +59,9 @@ def show(row: dict) -> None:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
-    print("rodando a suíte...", flush=True)
+    REPORT.unlink(missing_ok=True)  # se esta rodada quebrar, não sobra o relatório da anterior
+    print(f"rodando a suíte (ambiente esperado: {os.environ.get('APP_ENV') or 'o que a aplicação declarar'})...",
+          flush=True)
     report = suite.run()
     rows = compare(report, baseline)
     for row in rows:

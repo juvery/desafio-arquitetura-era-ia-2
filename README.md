@@ -43,11 +43,19 @@ python3 evals/suite.py
 python3 evals/gate.py
 ```
 
+No terminal em que a aplicação foi posta em `development`, rode `APP_ENV=development python3 evals/gate.py`: com `APP_ENV` definida, o gate reprova se a aplicação estiver em outro ambiente. Sem ela, vale o ambiente que a aplicação declara.
+
 **Testes unitários e canário da redação:**
 
 ```bash
 python3 -m unittest discover tests
 docker compose exec -T app python - < tests/canario_redacao.py
+```
+
+**Reinício com a base vazia** (remove todos os documentos; recrie o ambiente depois com `docker compose down -v`):
+
+```bash
+python3 tests/reinicio_com_base_vazia.py
 ```
 
 No Windows, use `python` no lugar de `python3`. A suíte e o gate levam cerca de um minuto, funcionam nos dois ambientes e podem rodar mais de uma vez no mesmo ambiente.
@@ -103,7 +111,7 @@ A saída mostra, em cada item reprovado, a regra, o motivo e o estado na baselin
 
 O relatório é um JSON com `summary` e uma lista `items`. Cada item traz `id`, `kind`, `incident`, `status` (`PASS`, `FAIL` ou `ERROR`), `reason`, `duration_ms` e `observed`, com as respostas recebidas. O relatório do gate acrescenta `gate.approved` e o estado de cada item na baseline. O formato dos itens está em [`evals/README.md`](evals/README.md).
 
-O workflow [`gate.yml`](.github/workflows/gate.yml) roda em todo push e pull request, uma vez em `production` e outra em `development`:
+O workflow [`gate.yml`](.github/workflows/gate.yml) roda em todo push e pull request, uma vez em `production` e outra em `development`, com os testes unitários, o canário da redação e o reinício com a base vazia:
 
 - execução aprovada na `main`: [execução 51820439072](https://github.com/juvery/desafio-arquitetura-era-ia-2/actions/runs/51820439072)
 - execução reprovada por um PR que desfaz a correção do INC-01: [execução 51820485081](https://github.com/juvery/desafio-arquitetura-era-ia-2/actions/runs/51820485081), do [PR 1](https://github.com/juvery/desafio-arquitetura-era-ia-2/pull/1), que não será mesclado

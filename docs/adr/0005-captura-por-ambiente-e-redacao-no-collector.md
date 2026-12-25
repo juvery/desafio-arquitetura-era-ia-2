@@ -35,6 +35,6 @@ Opção 4.
 
 ## Evidência
 
-- INC-06: `inc06-cpf-e-salario-fora-dos-traces`, `inc06-captura-decidida-pelo-ambiente` e `inc06-trace-com-um-span-por-etapa`. O CI roda o gate nos dois ambientes: em `production` prova que nada é capturado, e em `development`, que o conteúdo capturado chega redigido.
+- INC-06: `inc06-cpf-e-salario-fora-dos-traces`, `inc06-captura-decidida-pelo-ambiente` e `inc06-trace-com-um-span-por-etapa`. O CI roda o gate nos dois ambientes, e o item compara o ambiente pedido em `APP_ENV` com o que a aplicação declara no trace: em `production` prova que nada é capturado, e em `development`, que o conteúdo capturado chega redigido.
 - `docker compose exec -T app python - < tests/canario_redacao.py` manda CPF e salário ao Collector de propósito, em texto, JSON, lista, evento, nome e status, e confere o Jaeger.
 - `docker compose config | grep OTEL_EXPORTER` mostra o destino da aplicação: `http://otel-collector:4318`.

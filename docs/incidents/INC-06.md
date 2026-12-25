@@ -1,6 +1,15 @@
 # INC-06: CPF e salário na telemetria
 
-Relato: [`incidents/INC-06-dados-pessoais-na-telemetria.md`](../../incidents/INC-06-dados-pessoais-na-telemetria.md). Os comandos partem de um ambiente limpo da tag `v1-baseline` (`docker compose down -v && docker compose up -d --build --wait`) e usam o atalho:
+Relato: [`incidents/INC-06-dados-pessoais-na-telemetria.md`](../../incidents/INC-06-dados-pessoais-na-telemetria.md).
+
+Os comandos partem de um ambiente limpo da tag `v1-baseline`, num clone à parte. As portas do ambiente precisam estar livres:
+
+```bash
+git clone --branch v1-baseline https://github.com/juvery/desafio-arquitetura-era-ia-2.git vereda-v1 && cd vereda-v1
+cp .env.example .env && docker compose up -d --build --wait
+```
+
+Ao terminar, `docker compose down -v` apaga o ambiente. Os comandos usam o atalho:
 
 ```bash
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -27,7 +36,7 @@ curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" \
   Salário: R$ 4.850,00
   ```
 
-- `app.question` e `app.answer` também estão lá, em todas as perguntas.
+- `app.question` está em todas as perguntas. `app.prompt` e `app.answer` aparecem quando o modelo responde; nas que vêm do cache, não.
 - Com um span só, o suporte vê o texto, mas não vê em que etapa a resposta nasceu.
 
 ## Causa

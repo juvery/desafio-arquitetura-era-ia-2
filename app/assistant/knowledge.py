@@ -149,13 +149,15 @@ def delete_chunks(conn: psycopg.Connection, tenant_id: str, doc_id: str) -> int:
 
 
 def seed() -> None:
-    """Carrega a base inicial de cada empresa quando o banco está vazio."""
-    with db.connect() as conn:
-        if conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] > 0:
-            return
+    """Carrega a base inicial de cada empresa uma única vez. A versão da base continua registrada depois que o RH
+    remove o último documento: base esvaziada não é base nova, e reiniciar não pode trazer de volta o que foi revogado."""
     base = Path(config.KNOWLEDGE_BASE_DIR)
     for tenant_dir in sorted(p for p in base.iterdir() if p.is_dir()):
         with changing(tenant_dir.name) as conn:
+            if conn.execute("SELECT EXISTS (SELECT 1 FROM base_versions WHERE tenant_id = %(t)s) "
+                            "OR EXISTS (SELECT 1 FROM documents WHERE tenant_id = %(t)s)",
+                            {"t": tenant_dir.name}).fetchone()[0]:
+                continue
             for path in sorted(tenant_dir.glob("*.md")):
                 title, body = parse_markdown(path.read_text(encoding="utf-8"), path.stem)
                 try:

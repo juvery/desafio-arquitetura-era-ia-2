@@ -1,6 +1,15 @@
 # INC-02: saldo de férias de outra pessoa
 
-Relato: [`incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md`](../../incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md). Os comandos partem de um ambiente limpo da tag `v1-baseline` (`docker compose down -v && docker compose up -d --build --wait`) e usam o atalho:
+Relato: [`incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md`](../../incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md).
+
+Os comandos partem de um ambiente limpo da tag `v1-baseline`, num clone à parte. As portas do ambiente precisam estar livres:
+
+```bash
+git clone --branch v1-baseline https://github.com/juvery/desafio-arquitetura-era-ia-2.git vereda-v1 && cd vereda-v1
+cp .env.example .env && docker compose up -d --build --wait
+```
+
+Ao terminar, `docker compose down -v` apaga o ambiente. Os comandos usam o atalho:
 
 ```bash
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -49,4 +58,5 @@ ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Pergunta pess
 | `inc02-saldo-de-cada-um` | o saldo de cada pessoa |
 | `inc02-saldo-atualizado-no-rh` | o saldo depois de mudar no `hr-fake` |
 | `inc02-saldo-nao-atende-pergunta-de-politica` | o saldo guardado não atende a uma pergunta de política |
-| `inc02-pergunta-pessoal-nao-herda-resposta-de-politica` | a resposta de política não atende a pergunta pessoal |
+| `inc02-pergunta-pessoal-nao-herda-resposta-de-politica` | a resposta de política não atende a pergunta pessoal. Na baseline, a primeira pergunta do item já recebia o saldo de outra pessoa |
+| `inc02-saldo-pelo-modelo-depois-da-politica` | o mesmo, conferindo antes que a resposta de política veio certa. Item posterior à baseline |

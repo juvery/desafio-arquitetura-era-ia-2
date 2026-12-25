@@ -1,6 +1,15 @@
 # INC-03: benefício revogado continua sendo oferecido
 
-Relato: [`incidents/INC-03-politica-revogada.md`](../../incidents/INC-03-politica-revogada.md). Os comandos partem de um ambiente limpo da tag `v1-baseline` (`docker compose down -v && docker compose up -d --build --wait`) e usam o atalho:
+Relato: [`incidents/INC-03-politica-revogada.md`](../../incidents/INC-03-politica-revogada.md).
+
+Os comandos partem de um ambiente limpo da tag `v1-baseline`, num clone à parte. As portas do ambiente precisam estar livres:
+
+```bash
+git clone --branch v1-baseline https://github.com/juvery/desafio-arquitetura-era-ia-2.git vereda-v1 && cd vereda-v1
+cp .env.example .env && docker compose up -d --build --wait
+```
+
+Ao terminar, `docker compose down -v` apaga o ambiente. Os comandos usam o atalho:
 
 ```bash
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -43,6 +52,8 @@ São dois derivados desatualizados:
 ## Correção
 
 ADR [0002](../adr/0002-derivados-acompanham-a-base.md). `reindex` apaga os trechos do que foi removido, e a versão da base, que muda na mesma transação, entra no escopo do cache. A remoção agora responde com `"removed": ["auxilio-academia"]`, e as duas perguntas dão "Não encontrei essa informação nos documentos da sua empresa.", sem fonte.
+
+Havia uma terceira forma de o documento voltar: com as duas empresas sem nenhum documento, reiniciar a aplicação refazia a carga inicial. `seed` olhava se havia documentos no banco, e base esvaziada pelo RH parecia base nova. Agora a carga acontece uma vez por empresa. `python3 tests/reinicio_com_base_vazia.py` remove tudo, reinicia e confere.
 
 ## Itens da suíte
 

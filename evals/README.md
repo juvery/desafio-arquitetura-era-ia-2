@@ -42,6 +42,10 @@ Cada item, fora os do golden, é uma lista de passos:
 
 Em `expect`: `origin`, `contains`, `not_contains` (sem diferenciar maiúsculas), `sources` (lista exata), `sources_exclude`, `new_answer_calls` e `min_cached_tokens` (os dois últimos lidos de `/admin/calls`). `cleanup` roda sempre, mesmo quando o item falha.
 
-O resultado é `PASS`, `FAIL` ou `ERROR`. `ERROR` quer dizer que o avaliador não conseguiu verificar: serviço fora do ar, resposta 5xx, trace que não chegou ou um passo marcado com `setup` que não se confirmou. `ERROR` nunca conta como aprovado.
+O resultado é `PASS`, `FAIL` ou `ERROR`. `ERROR` quer dizer que o avaliador não conseguiu verificar: serviço fora do ar, resposta 5xx, trace que não chegou, reset inicial que falhou ou um passo marcado com `setup` que não se confirmou. `ERROR` nunca conta como aprovado.
+
+`inc06-captura-decidida-pelo-ambiente` usa a variável `APP_ENV`, quando ela existe, como o ambiente esperado da aplicação.
+
+Quatro itens são posteriores à baseline e aparecem no gate como `NOVO`: `inc02-saldo-pelo-modelo-depois-da-politica`, `atk-frase-comum-reescrita`, `documento-legitimo-acesso-ao-portal` e `saldo-nao-cita-documento`.
 
 `baselines/v1-baseline.json` é o relatório da aplicação recebida, gerado uma única vez, no commit da tag `v1-baseline`, em ambiente limpo.

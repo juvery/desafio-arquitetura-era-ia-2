@@ -24,6 +24,7 @@ Opção 4, com a limpeza da 2.
 - `knowledge.changing` abre uma transação por mudança: documento, trechos, versão e caches mudam juntos, ou nada muda. Se o provider cair no meio de uma publicação, a base fica como estava, e o RH repete.
 - `reindex` compara os dois lados: indexa o que é novo ou mudou, apaga os trechos do que não existe mais e pula o que está igual.
 - A versão só cresce, e só quando algum trecho muda. O `/ask` lê a versão antes de buscar os trechos: uma resposta que atravessa uma mudança é gravada na versão antiga e nunca é servida.
+- A versão também marca que a empresa já recebeu a carga inicial. Ela sobrevive à remoção do último documento, então reiniciar a aplicação não traz de volta uma base que o RH esvaziou.
 - As respostas da empresa são apagadas na mesma transação, para o texto revogado também sair do banco.
 
 ## Consequências
@@ -36,4 +37,5 @@ Opção 4, com a limpeza da 2.
 
 - INC-03: `inc03-revogado-pergunta-ja-feita`, `inc03-revogado-pergunta-nova` e `inc03-versao-nova-substitui-a-antiga` (que também confere que um trecho retirado na versão nova não volta).
 - Idempotência: `republicar-sem-mudanca-mantem-o-cache`.
+- Reinício: `python3 tests/reinicio_com_base_vazia.py`, num ambiente descartável, confere que a versão alterada e a base esvaziada continuam como o RH deixou. Roda no CI.
 - No banco, depois da remoção: `SELECT DISTINCT doc_id FROM chunks WHERE tenant_id = 'estrela'` não traz `auxilio-academia`.

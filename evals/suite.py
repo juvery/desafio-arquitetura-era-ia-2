@@ -10,13 +10,14 @@ Resultado de um item:
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 EVALS = Path(__file__).resolve().parent
@@ -31,7 +32,6 @@ JAEGER = "http://127.0.0.1:16686"
 EMPLOYEES = ["estrela/E001", "estrela/E002", "boreal/B001", "boreal/B002"]
 HR_TOKEN = {"estrela": "tok-rh-estrela", "boreal": "tok-rh-boreal"}
 CPF = re.compile(r"\d{3}\.\d{3}\.\d{3}-\d{2}")
-BRT = timezone(timedelta(hours=-3))
 CACHE_ORIGINS = ["exact_cache", "semantic_cache"]
 
 
@@ -267,26 +267,54 @@ def check_no_personal_data(_step, _response, _trace, _root) -> None:
             raise Violation(f"há salário de colaborador ({employee_id}) em trace no Jaeger")
 
 
+CONTENT_KEYS = {"app.question", "app.answer", "app.prompt", "gen_ai.input.messages", "gen_ai.output.messages",
+                "gen_ai.system_instructions"}
+CLOCK_TOLERANCE_S = 60  # entre a hora escrita no prompt e o início do span da chamada, no mesmo relógio
+
+
 def check_capture_by_environment(step, response, trace, root) -> None:
-    """production: nenhum conteúdo. development: as mensagens enviadas ao modelo, com a data de hoje."""
+    """production: nenhum conteúdo. development: as mensagens enviadas ao modelo, com a hora da chamada.
+
+    O ambiente esperado vem de APP_ENV, quando a variável existe no terminal ou no job do CI: a aplicação não
+    pode escolher por qual regra será avaliada. Sem ela, vale o ambiente declarado no trace, que o gate mostra."""
     env = tags(trace["processes"][root["processID"]]).get("deployment.environment.name")
-    text = text_of(trace)
-    system, user = "Você é o assistente de RH", f"QUESTION: {step['trace']}"
+    expected = os.environ.get("APP_ENV")
+    if expected and env != expected:
+        raise Violation(f"a aplicação roda em {env}, e o ambiente pedido em APP_ENV é {expected}")
     if env == "production":
+        captured = sorted(CONTENT_KEYS & {key for span in trace["spans"] for key in tags(span)})
+        if captured:
+            raise Violation(f"em production, o trace tem conteúdo em {', '.join(captured)}")
+        text = text_of(trace)
         for label, content in [("a pergunta", step["trace"]), ("a resposta", response["answer"]),
-                               ("o system prompt", system), ("o contexto", "CONTEXT:")]:
+                               ("o system prompt", "Você é o assistente de RH"), ("o contexto", "CONTEXT:")]:
             if content in text:
                 raise Violation(f"em production, o trace contém {label}")
     elif env == "development":
-        for label, content in [("a mensagem system", system), ("a mensagem user", user)]:
-            if content not in text:
-                raise Violation(f"em development, o trace não contém {label}")
-        today = datetime.now(BRT)
-        days = {(today + timedelta(minutes=m)).date().isoformat() for m in (-5, 0)}
-        if not any(re.search(rf"Data e hora atual: {day}T\d\d:\d\d", text) for day in days):
-            raise Violation("em development, as mensagens não trazem a data e a hora atuais")
+        check_messages(step["trace"], trace)
     else:
         raise EvaluatorError(f"ambiente desconhecido no trace: {env}")
+
+
+def check_messages(question: str, trace: dict) -> None:
+    """O span da chamada traz as mensagens system e user, com a pergunta e uma hora que bate com a da chamada."""
+    span = next((s for s in trace["spans"] if s["operationName"].startswith("chat ")), None)
+    try:
+        messages = json.loads(tags(span)["gen_ai.input.messages"])
+        texts = {m["role"]: "\n".join(p["content"] for p in m["parts"]) for m in messages}
+        system, user = texts["system"], texts["user"]
+    except (TypeError, KeyError, ValueError):
+        raise Violation("em development, o span da chamada não traz as mensagens system e user") from None
+    if f"QUESTION: {question}" not in user:
+        raise Violation("em development, a mensagem user não traz a pergunta")
+    written = re.search(r"Data e hora atual: (\S+)", system + "\n" + user)
+    try:
+        moment = datetime.fromisoformat(written.group(1))
+        drift = abs(moment.timestamp() - span["startTime"] / 1e6)
+    except (AttributeError, ValueError):
+        raise Violation("em development, as mensagens não trazem uma data e hora válidas") from None
+    if moment.tzinfo is None or drift > CLOCK_TOLERANCE_S:
+        raise Violation(f"em development, a hora enviada ao modelo ({written.group(1)}) não é a da chamada")
 
 
 def check_span_per_stage(step, _response, trace, root) -> None:
@@ -391,12 +419,15 @@ def run(progress=lambda result: None) -> dict:
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     results = []
     if down is None:
-        for ref in ("provider", "hr"):
-            step_reset({"reset": ref}, [])
+        try:
+            for ref in ("provider", "hr"):
+                step_reset({"reset": ref}, [])
+        except EvaluatorError as e:
+            down = str(e)
     for item in items:
         if down:
             result = {"id": item["id"], "kind": item["kind"], "incident": item.get("incident"), "status": "ERROR",
-                      "reason": f"serviço fora do ar: {down}", "duration_ms": 0, "observed": []}
+                      "reason": f"a suíte não pôde começar: {down}", "duration_ms": 0, "observed": []}
         else:
             result = run_item(item)
         results.append(result)
@@ -422,6 +453,7 @@ def main() -> int:
         if result["reason"]:
             print(f"      motivo: {result['reason']}", flush=True)
 
+    args.out.unlink(missing_ok=True)  # se esta rodada quebrar, não sobra o relatório da anterior
     report = run(show)
     save(report, args.out)
     print(f"\n{report['summary']}\nrelatório: {args.out}")

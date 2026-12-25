@@ -30,6 +30,10 @@ Opção 3. O gate roda a suíte e compara cada item com o mesmo item em `evals/b
 
 Um item reprovado já basta para sair com código 1. A marca de incidente da baseline também conta, para ela não sumir junto com o problema.
 
+Quando `APP_ENV` está definida, o gate também reprova se a aplicação estiver em outro ambiente. Sem isso, a aplicação escolheria a regra pela qual é avaliada, e um dos dois jobs do CI poderia passar sem testar nada.
+
+Se a suíte não consegue nem começar, todos os itens terminam em `ERROR` com a causa, e o relatório é gravado.
+
 A baseline não é regenerada: ela é a fotografia da tag `v1-baseline`. A suíte usa só a biblioteca padrão do Python e roda no host, sem serviço a mais no compose.
 
 ## Consequências

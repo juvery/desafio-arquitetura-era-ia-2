@@ -2,7 +2,9 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from opentelemetry import trace
 
 from . import cache, db, hr, knowledge, llm, policy, retrieval, telemetry
@@ -24,6 +26,12 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Vereda RH - assistente", lifespan=lifespan)
 
 
+@app.exception_handler(RequestValidationError)
+def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    """O 422 padrão devolve o texto recebido, e um texto que nem é Unicode válido quebraria a própria resposta."""
+    return JSONResponse({"detail": [{k: e[k] for k in ("type", "loc", "msg")} for e in error.errors()]}, 422)
+
+
 def require_tenant(tenant_id: str | None) -> str:
     if not tenant_id:
         raise HTTPException(status_code=401, detail="tenant não identificado")
@@ -33,6 +41,13 @@ def require_tenant(tenant_id: str | None) -> str:
 def require_hr(role: str | None) -> None:
     if role != "hr":
         raise HTTPException(status_code=403, detail="apenas o RH da empresa pode gerenciar documentos")
+
+
+def require_storable(text: str) -> str:
+    """O caractere nulo passa pelo JSON, mas não cabe num texto do banco."""
+    if "\0" in text:
+        raise HTTPException(status_code=422, detail="o texto tem um caractere inválido")
+    return text
 
 
 def parse_model_output(text: str) -> tuple[str, list[str]]:
@@ -90,12 +105,13 @@ def ask(body: AskRequest,
         x_tenant_id: str | None = Header(default=None),
         x_employee_id: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
+    question = require_storable(body.question)
 
     with telemetry.tracer.start_as_current_span("ask") as span:
         span.set_attribute("app.tenant_id", tenant_id)
         span.set_attribute("app.employee_id", x_employee_id or "")
-        telemetry.set_content(span, "app.question", body.question)
-        response, origin = answer(tenant_id, x_employee_id, body.question)
+        telemetry.set_content(span, "app.question", question)
+        response, origin = answer(tenant_id, x_employee_id, question)
         span.set_attribute("app.origin", origin)
         telemetry.set_content(span, "app.answer", response["answer"])
         return {**response, "origin": origin}

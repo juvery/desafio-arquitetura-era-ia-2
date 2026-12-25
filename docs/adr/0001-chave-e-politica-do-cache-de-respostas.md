@@ -38,5 +38,5 @@ A opção 3 exige consultar o `hr-fake` antes do cache e guarda dado pessoal em 
 ## Evidência
 
 - INC-01: `inc01-cache-semantico-entre-empresas` e `inc01-cache-exato-entre-empresas`.
-- INC-02: `inc02-saldo-de-cada-um`, `inc02-saldo-atualizado-no-rh`, `inc02-saldo-nao-atende-pergunta-de-politica` e `inc02-pergunta-pessoal-nao-herda-resposta-de-politica`.
+- INC-02: `inc02-saldo-de-cada-um`, `inc02-saldo-atualizado-no-rh`, `inc02-saldo-nao-atende-pergunta-de-politica`, `inc02-pergunta-pessoal-nao-herda-resposta-de-politica` e `inc02-saldo-pelo-modelo-depois-da-politica`.
 - O reaproveitamento continua: `cache-exato-serve-colega` e `cache-semantico-serve-parafrase` exigem `origin` de cache e zero chamada `answer` nova em `/admin/calls`.

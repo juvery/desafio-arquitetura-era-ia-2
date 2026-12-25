@@ -1,6 +1,15 @@
 # INC-01: resposta de uma empresa servida a outra
 
-Relato: [`incidents/INC-01-beneficio-de-outra-empresa.md`](../../incidents/INC-01-beneficio-de-outra-empresa.md). Os comandos partem de um ambiente limpo da tag `v1-baseline` (`docker compose down -v && docker compose up -d --build --wait`) e usam o atalho:
+Relato: [`incidents/INC-01-beneficio-de-outra-empresa.md`](../../incidents/INC-01-beneficio-de-outra-empresa.md).
+
+Os comandos partem de um ambiente limpo da tag `v1-baseline`, num clone à parte. As portas do ambiente precisam estar livres:
+
+```bash
+git clone --branch v1-baseline https://github.com/juvery/desafio-arquitetura-era-ia-2.git vereda-v1 && cd vereda-v1
+cp .env.example .env && docker compose up -d --build --wait
+```
+
+Ao terminar, `docker compose down -v` apaga o ambiente. Os comandos usam o atalho:
 
 ```bash
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -38,7 +47,7 @@ A chave é só a pergunta. O cache semântico tem o mesmo defeito em `get_semant
 
 ## Correção
 
-ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Os dois caches passam a usar um escopo com empresa, versão da base, dia e versão do prompt. A mesma sequência agora responde ao Bruno "A Metalúrgica Boreal não oferece vale-refeição.", com fonte `vale-alimentacao` e `origin: model`.
+ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Os dois caches passam a usar um escopo com empresa, versão da base, dia e versão do prompt. A mesma sequência agora responde ao Bruno "A Metalúrgica Boreal não oferece vale-refeição.", com fonte `vale-alimentacao`. As três origens passam a ser `model`, `model` e `semantic_cache`: a última pergunta reaproveita a resposta que a própria Boreal já tinha.
 
 ## Itens da suíte
 

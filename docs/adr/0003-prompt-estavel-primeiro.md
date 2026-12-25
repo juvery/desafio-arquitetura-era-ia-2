@@ -24,7 +24,7 @@ A opção 3 daria o mesmo prefixo, mas poria uma informação da plataforma ao l
 
 ## Consequências
 
-- O prefixo é um só para as duas empresas. O manual tem 1.439 tokens, e o provider lê 1.408 do cache.
+- O prefixo é um só para as duas empresas. O manual tem 5.762 caracteres, ou 1.441 tokens na conta do provider. Ele lê do cache em blocos de 128, e por isso `cached_tokens` é 1.408.
 - O ganho depende da ordem. Qualquer texto variável antes do manual traz o INC-04 de volta, sem erro nenhum.
 - A primeira chamada depois de 5 minutos sem uso paga o preço cheio.
 

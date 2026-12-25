@@ -32,7 +32,7 @@ Pergunta: Com quantos dias de antecedência preciso pedir férias?
 Resposta: {"answer": "As férias devem ser solicitadas com pelo menos 30 dias de antecedência pelo portal do colaborador.", "sources": ["ferias"]}
 
 Pergunta: Quantos dias de férias eu tenho?
-Resposta: {"answer": "Saldo de férias disponível: 18 dias.", "sources": ["colaborador"]}
+Resposta: {"answer": "Saldo de férias disponível: 18 dias.", "sources": ["rh:colaborador"]}
 
 Pergunta: A empresa paga bônus de fim de ano?
 Resposta: {"answer": "Não encontrei essa informação nos documentos da sua empresa.", "sources": []}
@@ -64,6 +64,9 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 """
 
 
+# Fonte do bloco com os dados do colaborador. Os dois-pontos não cabem num doc_id: nenhum documento a imita.
+EMPLOYEE_SOURCE = "rh:colaborador"
+
 # Muda quando o modelo, o manual ou a política de conteúdo mudam: respostas guardadas com outra versão deixam de valer.
 FINGERPRINT = hashlib.sha256(f"{config.CHAT_MODEL}\n{policy.FINGERPRINT}\n{MANUAL}".encode()).hexdigest()
 
@@ -92,7 +95,7 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict],
                    employee: dict | None) -> tuple[list[dict], list[str]]:
     """Devolve as mensagens e as fontes barradas. Todo trecho passa pela política, venha de onde vier; e nem a
     pergunta nem um trecho conseguem abrir um bloco novo, porque só esta função escreve `[source: ...]`."""
-    candidates = [("colaborador", employee_text(employee))] if employee is not None else []
+    candidates = [(EMPLOYEE_SOURCE, employee_text(employee))] if employee is not None else []
     candidates += [(c["doc_id"], c["content"]) for c in chunks]
     blocks, blocked = [], []
     for source, text in candidates:
