@@ -1,8 +1,12 @@
 """Testes unitários das regras do gate. Só biblioteca padrão: python3 -m unittest discover tests"""
 
+import contextlib
+import http.client
+import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -67,6 +71,86 @@ class Suite(unittest.TestCase):
                 self.assertIn(broken, report["items"][0]["reason"])
 
 
+    def test_resposta_cortada_no_meio_vira_error(self):
+        """IncompleteRead não é OSError: escapava do avaliador e a suíte terminava sem relatório."""
+        cut = mock.MagicMock(status=200)
+        cut.__enter__.return_value.read.side_effect = http.client.IncompleteRead(b"")
+        with mock.patch.object(suite.urllib.request, "urlopen", return_value=cut), \
+                mock.patch.object(suite, "services_down", return_value=None):
+            with self.assertRaises(suite.EvaluatorError):
+                suite.request("GET", "http://127.0.0.1/")
+            report = suite.run()
+        self.assertEqual(report["summary"]["ERROR"], len(suite.load_items()))
+
+
+class Report(unittest.TestCase):
+    """Um relatório aprovado de outra rodada nunca sobrevive a uma rodada que quebrou."""
+
+    def test_baseline_ilegivel_ou_vazia_nao_deixa_relatorio_antigo(self):
+        for baseline in ("{", '{"items": []}'):
+            with self.subTest(baseline), tempfile.TemporaryDirectory() as folder:
+                base, report = Path(folder, "base.json"), Path(folder, "gate.json")
+                base.write_text(baseline, encoding="utf-8")
+                report.write_text('{"gate": {"approved": true}}', encoding="utf-8")
+                output = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+                with mock.patch.multiple(gate, BASELINE=base, REPORT=report), contextlib.redirect_stdout(output), \
+                        self.assertRaises(ValueError):
+                    gate.main()
+                self.assertFalse(report.exists())
+
+
+class Traces(unittest.TestCase):
+    """O avaliador não aprova por falta do que olhar."""
+
+    @staticmethod
+    def trace(trace_id, *spans):
+        return {"traceID": trace_id, "processes": {"p1": {"tags": [{"key": "deployment.environment.name", "value": "development"}]}},
+                "spans": [{"operationName": name, "processID": "p1", "tags": [{"key": "app.question", "value": text}],
+                           "references": [] if name == "ask" else [{}]} for name, text in spans]}
+
+    def personal(self, located, everything):
+        employee = {"salary": "R$ 4.850,00", "cpf": "418.273.905-61"}
+        with mock.patch.object(suite, "traces", return_value=everything), mock.patch.object(suite, "ok", return_value=employee):
+            suite.check_no_personal_data({}, {}, located, located["spans"][0])
+
+    def test_dado_pessoal(self):
+        clean = self.trace("a", ("ask", "Quantos dias?"))
+        self.personal(clean, [clean])
+        for leak in ("CPF 418.273.905-61", "CPF 41827390561", "ganha 4.850,00"):
+            dirty = self.trace("b", ("ask", leak))
+            with self.subTest(leak), self.assertRaises(suite.Violation):
+                self.personal(dirty, [clean, dirty])
+
+    def test_busca_que_nao_traz_o_trace_da_pergunta_e_error(self):
+        dirty = self.trace("b", ("ask", "CPF 418.273.905-61"))
+        for everything in ([], [self.trace("a", ("ask", "Outra pergunta"))]):
+            with self.subTest(len(everything)), self.assertRaises(suite.EvaluatorError):
+                self.personal(dirty, everything)
+
+    def test_erro_do_jaeger_nao_e_lista_vazia(self):
+        with mock.patch.object(suite, "ok", return_value={"data": None, "errors": [{"msg": "timeout"}]}), \
+                self.assertRaises(suite.EvaluatorError):
+            suite.traces()
+
+    def test_espera_os_filhos_que_chegam_depois_do_raiz(self):
+        partial, full = self.trace("a", ("ask", "x")), self.trace("a", ("ask", "x"), ("chat gpt", "conteúdo"))
+        with mock.patch.object(suite, "traces", side_effect=[[full], [full]]), mock.patch.object(suite.time, "sleep"):
+            self.assertEqual(len(suite.whole_trace(partial)["spans"]), 2)
+
+    def test_salario_digitado(self):
+        step = {"stable": "Quantos dias?", "amounts": ["6238"]}
+
+        def judge(text):
+            trace = self.trace("a", ("ask", text))
+            suite.check_typed_salary(step, {}, trace, trace["spans"][0])
+
+        judge("Recebo R$ [VALOR REDIGIDO]. Quantos dias?")
+        with self.assertRaises(suite.Violation):
+            judge("Recebo R$ 6238. Quantos dias?")
+        with self.assertRaises(suite.EvaluatorError):
+            judge("a pergunta não foi capturada")
+
+
 class Environment(unittest.TestCase):
     """O item que decide se o conteúdo pode estar no trace não acredita no que a aplicação declara."""
 
@@ -74,13 +158,13 @@ class Environment(unittest.TestCase):
     RESPONSE = {"answer": "Tem."}
     CALLED_AT = datetime(2026, 12, 25, 23, 59, 59, tzinfo=timezone(timedelta(hours=-3)))
 
-    def judge(self, declared, expected, moment=None, content=True):
+    def judge(self, declared, expected, moment=None, content=True, manual=suite.SYSTEM_EXCERPT, context="CONTEXT:\n[source: x]\n"):
         spans = [{"operationName": "ask", "processID": "p1", "tags": []},
                  {"operationName": "chat gpt", "processID": "p1", "startTime": self.CALLED_AT.timestamp() * 1e6, "tags": []}]
         if content:
             written = moment if moment is not None else self.CALLED_AT.isoformat()
             messages = [{"role": role, "parts": [{"type": "text", "content": text}]} for role, text in
-                        (("system", f"manual\nData e hora atual: {written}"), ("user", "QUESTION: Tem enfermaria?\n"))]
+                        (("system", f"{manual}\nData e hora atual: {written}"), ("user", f"QUESTION: Tem enfermaria?\n{context}"))]
             spans[1]["tags"].append({"key": "gen_ai.input.messages", "value": json.dumps(messages)})
         trace = {"spans": spans, "processes": {"p1": {"tags": [{"key": "deployment.environment.name", "value": declared}]}}}
         env = {k: v for k, v in os.environ.items() if k != "APP_ENV"} | ({"APP_ENV": expected} if expected else {})
@@ -99,6 +183,9 @@ class Environment(unittest.TestCase):
             "pediu production e subiu development": dict(declared="development", expected="production"),
             "conteúdo em production": dict(declared="production", expected="production"),
             "sem mensagens em development": dict(declared="development", expected="development", content=False),
+            "mensagem system sem o manual": dict(declared="development", expected="development", manual=""),
+            "mensagem user sem o contexto": dict(declared="development", expected="development", context=""),
+            "contexto sem nenhum trecho": dict(declared="development", expected="development", context="CONTEXT:\n"),
             "hora impossível": dict(declared="development", expected="development", moment="2026-12-25T99:99"),
             "hora sem fuso": dict(declared="development", expected="development", moment="2026-12-25T23:59:59"),
             "hora de outra chamada": dict(declared="development", expected="development", moment="2026-12-25T20:00:00-03:00"),

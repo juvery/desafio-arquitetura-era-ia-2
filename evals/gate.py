@@ -58,8 +58,10 @@ def show(row: dict) -> None:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    REPORT.unlink(missing_ok=True)  # antes de tudo: se esta rodada quebrar, não sobra o relatório da anterior
     baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
-    REPORT.unlink(missing_ok=True)  # se esta rodada quebrar, não sobra o relatório da anterior
+    if not baseline["items"]:
+        raise ValueError(f"{BASELINE.name} não tem itens: sem ela, toda regressão passaria por item novo")
     print(f"rodando a suíte (ambiente esperado: {os.environ.get('APP_ENV') or 'o que a aplicação declarar'})...",
           flush=True)
     report = suite.run()

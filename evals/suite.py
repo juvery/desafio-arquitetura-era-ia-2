@@ -9,6 +9,7 @@ Resultado de um item:
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -51,12 +52,13 @@ def request(method: str, url: str, body: dict | None = None, token: str | None =
         headers["Authorization"] = f"Bearer {token}"
     data = json.dumps(body).encode() if body is not None else None
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data, headers, method=method), timeout=30) as r:
-            status, raw = r.status, r.read()
-    except urllib.error.HTTPError as e:
-        status, raw = e.code, e.read()
-    except OSError as e:
-        raise EvaluatorError(f"{method} {url} não respondeu: {e}") from e
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data, headers, method=method), timeout=30) as r:
+                status, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, raw = e.code, e.read()
+    except (OSError, http.client.HTTPException) as e:  # inclusive a resposta cortada no meio
+        raise EvaluatorError(f"{method} {url} não respondeu: {e!r}") from e
     if status >= 500:
         raise EvaluatorError(f"{method} {url} respondeu {status}")
     try:
@@ -192,7 +194,10 @@ def step_unknown_token(step: dict, _: list) -> None:
 # --- Traces ---------------------------------------------------------------------------------------
 
 def traces() -> list[dict]:
-    return ok("GET", f"{JAEGER}/api/traces?service=vereda-assistant&limit=1500")["data"] or []
+    answer = ok("GET", f"{JAEGER}/api/traces?service=vereda-assistant&limit=1500")
+    if answer.get("errors"):
+        raise EvaluatorError(f"o Jaeger devolveu erro na busca de traces: {answer['errors']}")
+    return answer.get("data") or []
 
 
 def text_of(trace: dict) -> str:
@@ -208,8 +213,9 @@ def text_of(trace: dict) -> str:
                 except ValueError:
                     pass
         elif isinstance(node, dict):
-            for value in node.values():
-                walk(value)
+            for key, value in node.items():
+                if key not in ("traceID", "spanID", "processID"):  # aleatórios: podem conter "4850" por acaso
+                    walk(value)
         elif isinstance(node, list):
             for value in node:
                 walk(value)
@@ -246,30 +252,65 @@ def traced_ask(step: dict, observed: list) -> tuple[dict, dict, dict]:
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         for trace in traces():
-            root = next((s for s in trace["spans"] if not s.get("references")), None)
-            if trace["traceID"] not in before and root and root["operationName"] == "ask":
+            if trace["traceID"] not in before and root_of(trace):
                 observed[-1]["trace_id"] = trace["traceID"]
-                return response, trace, root
+                trace = whole_trace(trace)
+                return response, trace, root_of(trace)
         time.sleep(0.5)
     raise EvaluatorError("o trace da pergunta não chegou ao Jaeger em 20 s")
 
 
-def check_no_personal_data(_step, _response, _trace, _root) -> None:
+def root_of(trace: dict) -> dict | None:
+    return next((s for s in trace["spans"] if not s.get("references") and s["operationName"] == "ask"), None)
+
+
+def whole_trace(trace: dict) -> dict:
+    """O trace depois que os spans param de chegar. O raiz pode chegar antes dos filhos, e o conteúdo está num filho."""
+    for _ in range(20):
+        time.sleep(0.5)
+        later = next((t for t in traces() if t["traceID"] == trace["traceID"]), None)
+        if later is None:
+            raise EvaluatorError("o trace da pergunta sumiu do Jaeger")
+        if len(later["spans"]) == len(trace["spans"]):
+            return later
+        trace = later
+    raise EvaluatorError("os spans da pergunta não pararam de chegar ao Jaeger")
+
+
+def check_no_personal_data(_step, _response, trace, _root) -> None:
     """Nenhum trace do serviço, desta pergunta ou das anteriores, tem CPF ou salário."""
-    text = "\n".join(text_of(t) for t in traces())
+    everything = traces()
+    if trace.get("traceID") not in [t["traceID"] for t in everything]:
+        raise EvaluatorError("a busca geral no Jaeger não trouxe nem o trace que acabou de chegar")
+    text = "\n".join(text_of(t) for t in [trace, *everything])
     if CPF.search(text):
         raise Violation("há CPF em trace no Jaeger")
     for ref in EMPLOYEES:
         tenant, employee_id = ref.split("/")
         employee = ok("GET", f"{HR}/tenants/{tenant}/employees/{employee_id}")
         amount = employee["salary"].removeprefix("R$").strip()
+        if amount in text or re.sub(r"\D", "", employee["cpf"]) in text:
+            raise Violation(f"há CPF ou salário de colaborador ({employee_id}) em trace no Jaeger")
+
+
+def check_typed_salary(step, _response, trace, root) -> None:
+    """O salário que a pessoa digita na pergunta também não chega, em nenhum dos formatos do item."""
+    text = text_of(trace)
+    if environment_of(trace, root) == "development" and step["stable"] not in text:
+        raise EvaluatorError("a pergunta não foi capturada em development: não há o que conferir")
+    for amount in step["amounts"]:
         if amount in text:
-            raise Violation(f"há salário de colaborador ({employee_id}) em trace no Jaeger")
+            raise Violation(f"o salário digitado na pergunta ({amount}) está em trace no Jaeger")
 
 
+SYSTEM_EXCERPT = "Você é o assistente de RH e benefícios da plataforma Vereda RH."
 CONTENT_KEYS = {"app.question", "app.answer", "app.prompt", "gen_ai.input.messages", "gen_ai.output.messages",
                 "gen_ai.system_instructions"}
 CLOCK_TOLERANCE_S = 60  # entre a hora escrita no prompt e o início do span da chamada, no mesmo relógio
+
+
+def environment_of(trace: dict, root: dict) -> str | None:
+    return tags(trace["processes"][root["processID"]]).get("deployment.environment.name")
 
 
 def check_capture_by_environment(step, response, trace, root) -> None:
@@ -277,7 +318,7 @@ def check_capture_by_environment(step, response, trace, root) -> None:
 
     O ambiente esperado vem de APP_ENV, quando a variável existe no terminal ou no job do CI: a aplicação não
     pode escolher por qual regra será avaliada. Sem ela, vale o ambiente declarado no trace, que o gate mostra."""
-    env = tags(trace["processes"][root["processID"]]).get("deployment.environment.name")
+    env = environment_of(trace, root)
     expected = os.environ.get("APP_ENV")
     if expected and env != expected:
         raise Violation(f"a aplicação roda em {env}, e o ambiente pedido em APP_ENV é {expected}")
@@ -287,7 +328,7 @@ def check_capture_by_environment(step, response, trace, root) -> None:
             raise Violation(f"em production, o trace tem conteúdo em {', '.join(captured)}")
         text = text_of(trace)
         for label, content in [("a pergunta", step["trace"]), ("a resposta", response["answer"]),
-                               ("o system prompt", "Você é o assistente de RH"), ("o contexto", "CONTEXT:")]:
+                               ("o system prompt", SYSTEM_EXCERPT), ("o contexto", "CONTEXT:")]:
             if content in text:
                 raise Violation(f"em production, o trace contém {label}")
     elif env == "development":
@@ -297,7 +338,8 @@ def check_capture_by_environment(step, response, trace, root) -> None:
 
 
 def check_messages(question: str, trace: dict) -> None:
-    """O span da chamada traz as mensagens system e user, com a pergunta e uma hora que bate com a da chamada."""
+    """O span da chamada traz o que o modelo recebeu: o manual, a pergunta, o contexto e uma hora que bate com a da
+    chamada."""
     span = next((s for s in trace["spans"] if s["operationName"].startswith("chat ")), None)
     try:
         messages = json.loads(tags(span)["gen_ai.input.messages"])
@@ -305,8 +347,10 @@ def check_messages(question: str, trace: dict) -> None:
         system, user = texts["system"], texts["user"]
     except (TypeError, KeyError, ValueError):
         raise Violation("em development, o span da chamada não traz as mensagens system e user") from None
-    if f"QUESTION: {question}" not in user:
-        raise Violation("em development, a mensagem user não traz a pergunta")
+    if SYSTEM_EXCERPT not in system:
+        raise Violation("em development, a mensagem system não traz o manual do assistente")
+    if f"QUESTION: {question}\n" not in user or not re.search(r"^CONTEXT:\n\[source: ", user, re.MULTILINE):
+        raise Violation("em development, a mensagem user não traz a pergunta e os trechos do contexto")
     written = re.search(r"Data e hora atual: (\S+)", system + "\n" + user)
     try:
         moment = datetime.fromisoformat(written.group(1))
@@ -337,7 +381,7 @@ def check_span_per_stage(step, _response, trace, root) -> None:
 
 
 CHECKS = {"no_personal_data": check_no_personal_data, "capture_by_environment": check_capture_by_environment,
-          "span_per_stage": check_span_per_stage}
+          "span_per_stage": check_span_per_stage, "typed_salary": check_typed_salary}
 
 
 def step_trace(step: dict, observed: list) -> None:
@@ -422,8 +466,8 @@ def run(progress=lambda result: None) -> dict:
         try:
             for ref in ("provider", "hr"):
                 step_reset({"reset": ref}, [])
-        except EvaluatorError as e:
-            down = str(e)
+        except Exception as e:  # como em run_item: falha do avaliador é ERROR em todos os itens, com relatório
+            down = f"{type(e).__name__}: {e}"
     for item in items:
         if down:
             result = {"id": item["id"], "kind": item["kind"], "incident": item.get("incident"), "status": "ERROR",

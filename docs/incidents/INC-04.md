@@ -31,7 +31,7 @@ curl -s "localhost:8090/admin/calls?last=10"
 | 1ª | 1.657 | 0 | 0,0044925 | 1.314 |
 | 2ª, segundos depois | 1.643 | 0 | 0,0045175 | 1.369 |
 
-As respostas estão certas. Mais de 1.500 tokens de cada entrada são o mesmo manual, e nenhum foi lido do cache. O custo por chamada bate com o relato: US$ 5,43 por dia em 1.210 chamadas dá US$ 0,0045 por chamada; antes de 12/08 era US$ 0,0013.
+As respostas estão certas. Em cada entrada, 1.440 tokens são o mesmo manual, e nenhum foi lido do cache. O custo por chamada bate com o relato: US$ 5,43 por dia em 1.210 chamadas dá US$ 0,0045 por chamada; antes de 12/08 era US$ 0,0013.
 
 ## Causa
 
