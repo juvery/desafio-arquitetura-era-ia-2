@@ -8,15 +8,22 @@ import hashlib
 import json
 import re
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from . import config, db, prompt, telemetry
 
 
-def scope(tenant_id: str) -> str:
-    """Empresa, dia (o modelo recebe a data atual) e versão do prompt e do modelo."""
-    parts = [tenant_id, prompt.today(), prompt.FINGERPRINT]
+def scope(tenant_id: str, base_version: int) -> str:
+    """Empresa, versão da base de documentos, dia (o modelo recebe a data atual) e versão do prompt e do modelo."""
+    parts = [tenant_id, base_version, prompt.today(), prompt.FINGERPRINT]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def purge(conn: psycopg.Connection, tenant_id: str) -> None:
+    """Apaga as respostas derivadas da base antiga. O escopo já impede que sejam servidas; aqui elas somem."""
+    conn.execute("DELETE FROM answer_cache WHERE tenant_id = %s", (tenant_id,))
+    conn.execute("DELETE FROM semantic_cache WHERE tenant_id = %s", (tenant_id,))
 
 
 def normalize(question: str) -> str:

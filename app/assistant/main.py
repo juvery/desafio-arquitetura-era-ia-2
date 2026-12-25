@@ -50,7 +50,7 @@ def answer(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict
     """Devolve a resposta e a origem dela."""
     # Resposta com dado do colaborador não serve a outra pessoa nem à mesma pessoa amanhã: não lê nem grava cache.
     personal = bool(employee_id) and hr.is_personal(question)
-    scope = cache.scope(tenant_id)
+    scope = cache.scope(tenant_id, knowledge.version(tenant_id))
     if personal:
         cache.skip("pergunta pessoal")
     else:
@@ -108,8 +108,7 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
-    return {"doc_id": body.doc_id, "reindex": knowledge.reindex(tenant_id)}
+    return {"doc_id": body.doc_id, "reindex": knowledge.publish(tenant_id, body.doc_id, body.title, body.content)}
 
 
 @app.delete("/admin/documents/{doc_id}")
@@ -118,6 +117,7 @@ def revoke_document(doc_id: str,
                     x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
-    if not knowledge.delete_document(tenant_id, doc_id):
+    summary = knowledge.revoke(tenant_id, doc_id)
+    if summary is None:
         raise HTTPException(status_code=404, detail="documento não encontrado")
-    return {"doc_id": doc_id, "reindex": knowledge.reindex(tenant_id)}
+    return {"doc_id": doc_id, "reindex": summary}

@@ -28,6 +28,11 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS base_versions (
+    tenant_id TEXT PRIMARY KEY,
+    version   BIGINT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS answer_cache (
     cache_key  TEXT PRIMARY KEY,
     tenant_id  TEXT NOT NULL,
