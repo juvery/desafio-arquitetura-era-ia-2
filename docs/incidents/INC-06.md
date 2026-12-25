@@ -1,0 +1,44 @@
+# INC-06: CPF e salário na telemetria
+
+Relato: [`incidents/INC-06-dados-pessoais-na-telemetria.md`](../../incidents/INC-06-dados-pessoais-na-telemetria.md). Os comandos partem de um ambiente limpo da tag `v1-baseline` (`docker compose down -v && docker compose up -d --build --wait`) e usam o atalho:
+
+```bash
+ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
+```
+
+## Reprodução
+
+```bash
+ask tok-ana "Quantos dias de férias eu tenho?"
+sleep 3
+curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" \
+  | grep -oE '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|4\.850,00|3\.200,00|7\.400,00|5\.950,00' | sort | uniq -c
+```
+
+## O que foi observado
+
+- A busca encontra `418.273.905-61` e `4.850,00`, com `APP_ENV=production`.
+- O trace tem um único span, `ask`. O atributo `app.prompt` traz o bloco inteiro do colaborador:
+
+  ```
+  [source: colaborador]
+  Nome: Ana Souza
+  CPF: 418.273.905-61
+  Salário: R$ 4.850,00
+  ```
+
+- `app.question` e `app.answer` também estão lá, em todas as perguntas.
+- Com um span só, o suporte vê o texto, mas não vê em que etapa a resposta nasceu.
+
+## Causa
+
+[`app/assistant/main.py`](../../app/assistant/main.py), na v1, captura o conteúdo sem olhar o ambiente:
+
+```python
+span.set_attribute("app.question", question)
+...
+span.set_attribute("app.prompt", messages[1]["content"])
+span.set_attribute("app.answer", answer)
+```
+
+[`app/assistant/telemetry.py`](../../app/assistant/telemetry.py) exporta direto para o Jaeger (`OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318` no `compose.yaml`). `config.APP_ENV` só vira um atributo do recurso, e não há nenhum ponto entre a aplicação e o backend em que o dado possa ser barrado.
