@@ -17,34 +17,46 @@ processors:
     # Um grupo por contexto. Numa lista única, o Collector escolhe um contexto só para todas as instruções,
     # o mais interno, e as regras de span deixariam de rodar nos spans sem evento.
     #
-    # flatten: uma lista vira atributos de texto (chave.0, chave.1), porque as regras só enxergam texto.
-    # As três regras, nesta ordem: CPF, com ou sem pontuação; salário pelo rótulo, em qualquer formato de número;
-    # e todo valor de R$ 1.000,00 para cima, que pega salário sem rótulo e deixa os benefícios atuais legíveis.
+    # flatten: uma lista vira atributos de texto (chave.0, chave.1), porque as regras só enxergam texto. Atributo
+    # com CPF ou salário no nome sai inteiro, porque o valor pode ser um número. Depois, nesta ordem:
+    #   1. CPF, com ou sem pontuação;
+    #   2. o que vem depois de "salário" ou "remuneração", em qualquer formato e valor;
+    #   3. o que se lê como dinheiro de 1.000 para cima: 6.237 | 6.237,00 | 6,237 | 6 237,00 | 6237,00 | 6 mil |
+    #      6,2 mil | 6k;
+    #   4. número solto de quatro dígitos ou mais, com uma palavra de dinheiro antes ("R$", "ganho", "recebo") ou
+    #      depois ("reais", "por mês", "bruto", "de salário").
+    # Os benefícios atuais, todos abaixo de R$ 1.000,00, continuam legíveis. O que passa está em docs/adr/0005.
     trace_statements:
       - context: span
         statements:
+          # nome e status passam pelas mesmas regras, como se fossem atributos
+          - 'set(span.attributes["redact.name"], span.name)'
+          - 'set(span.attributes["redact.status"], span.status.message)'
           - 'flatten(span.attributes)'
-          - 'replace_all_patterns(span.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-          - 'replace_all_patterns(span.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-          - 'replace_all_patterns(span.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
-          - 'replace_pattern(span.name, "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-          - 'replace_pattern(span.name, "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-          - 'replace_pattern(span.name, "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
-          - 'replace_pattern(span.status.message, "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-          - 'replace_pattern(span.status.message, "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-          - 'replace_pattern(span.status.message, "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+          - 'delete_matching_keys(span.attributes, "(?i)cpf|sal[aá]r")'
+          - 'replace_all_patterns(span.attributes, "value", "\\d{3}[. -]?\\d{3}[. -]?\\d{3}[-/. ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(span.attributes, "value", "(?i)((?:s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|remunera[cç][aã]o|ordenado|vencimentos?)(?:\\s*|[^0-9.;\\\\]{0,20}(?:R\\$$|:|[ :]de|[ :]é)\\s*))\\d[\\d.,]*(?:\\pZ\\d{3}\\b[\\d.,]*)*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_all_patterns(span.attributes, "value", "(?i)\\d{1,3}(?:[.,]\\d{3})+(?:,\\d{1,2})?([^\\d]|\\z)|(?:\\d{1,3}(?:\\pZ\\d{3})+|\\d{4,}),\\d{2}|\\d{4,}\\.\\d{2}([^\\d]|\\z)|\\d{1,3}(?:[.,]\\d{1,3})?\\s?(?:mil|k)\\b(?:\\s+e\\s+\\d{1,3})?", "[VALOR REDIGIDO]$${1}$${2}")'
+          - 'replace_all_patterns(span.attributes, "value", "(?i)((?:R\\$$|s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|remunera|ordenado|vencimento|renda|ganh|receb|brut|l[ií]quid|tir(?:o|ando|ava)\\b)[^0-9.;\\\\]{0,30})(?:\\d{4,}|\\d{1,3}(?:\\pZ\\d{3})+)(?:,\\d{1,2})?|(?:\\d{4,}|\\d{1,3}(?:\\pZ\\d{3})+)(?:,\\d{1,2})?(\\s*(?:reais|contos?\\b|pila|paus\\b)|\\s*(?:por|ao|/|todo|cada)\\s*m[eê]s|\\s*mensa|[^0-9.;\\\\]{0,20}(?:s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|ganh|receb|brut|l[ií]quid))", "$${1}[VALOR REDIGIDO]$${2}")'
+          - 'set(span.name, span.attributes["redact.name"])'
+          - 'set(span.status.message, span.attributes["redact.status"])'
+          - 'delete_matching_keys(span.attributes, "^redact\\.")'
       - context: spanevent
         statements:
           - 'flatten(spanevent.attributes)'
-          - 'replace_all_patterns(spanevent.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-          - 'replace_all_patterns(spanevent.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-          - 'replace_all_patterns(spanevent.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+          - 'delete_matching_keys(spanevent.attributes, "(?i)cpf|sal[aá]r")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "\\d{3}[. -]?\\d{3}[. -]?\\d{3}[-/. ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "(?i)((?:s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|remunera[cç][aã]o|ordenado|vencimentos?)(?:\\s*|[^0-9.;\\\\]{0,20}(?:R\\$$|:|[ :]de|[ :]é)\\s*))\\d[\\d.,]*(?:\\pZ\\d{3}\\b[\\d.,]*)*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "(?i)\\d{1,3}(?:[.,]\\d{3})+(?:,\\d{1,2})?([^\\d]|\\z)|(?:\\d{1,3}(?:\\pZ\\d{3})+|\\d{4,}),\\d{2}|\\d{4,}\\.\\d{2}([^\\d]|\\z)|\\d{1,3}(?:[.,]\\d{1,3})?\\s?(?:mil|k)\\b(?:\\s+e\\s+\\d{1,3})?", "[VALOR REDIGIDO]$${1}$${2}")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "(?i)((?:R\\$$|s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|remunera|ordenado|vencimento|renda|ganh|receb|brut|l[ií]quid|tir(?:o|ando|ava)\\b)[^0-9.;\\\\]{0,30})(?:\\d{4,}|\\d{1,3}(?:\\pZ\\d{3})+)(?:,\\d{1,2})?|(?:\\d{4,}|\\d{1,3}(?:\\pZ\\d{3})+)(?:,\\d{1,2})?(\\s*(?:reais|contos?\\b|pila|paus\\b)|\\s*(?:por|ao|/|todo|cada)\\s*m[eê]s|\\s*mensa|[^0-9.;\\\\]{0,20}(?:s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|ganh|receb|brut|l[ií]quid))", "$${1}[VALOR REDIGIDO]$${2}")'
       - context: resource
         statements:
           - 'flatten(resource.attributes)'
-          - 'replace_all_patterns(resource.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-          - 'replace_all_patterns(resource.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-          - 'replace_all_patterns(resource.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+          - 'delete_matching_keys(resource.attributes, "(?i)cpf|sal[aá]r")'
+          - 'replace_all_patterns(resource.attributes, "value", "\\d{3}[. -]?\\d{3}[. -]?\\d{3}[-/. ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(resource.attributes, "value", "(?i)((?:s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|remunera[cç][aã]o|ordenado|vencimentos?)(?:\\s*|[^0-9.;\\\\]{0,20}(?:R\\$$|:|[ :]de|[ :]é)\\s*))\\d[\\d.,]*(?:\\pZ\\d{3}\\b[\\d.,]*)*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_all_patterns(resource.attributes, "value", "(?i)\\d{1,3}(?:[.,]\\d{3})+(?:,\\d{1,2})?([^\\d]|\\z)|(?:\\d{1,3}(?:\\pZ\\d{3})+|\\d{4,}),\\d{2}|\\d{4,}\\.\\d{2}([^\\d]|\\z)|\\d{1,3}(?:[.,]\\d{1,3})?\\s?(?:mil|k)\\b(?:\\s+e\\s+\\d{1,3})?", "[VALOR REDIGIDO]$${1}$${2}")'
+          - 'replace_all_patterns(resource.attributes, "value", "(?i)((?:R\\$$|s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|remunera|ordenado|vencimento|renda|ganh|receb|brut|l[ií]quid|tir(?:o|ando|ava)\\b)[^0-9.;\\\\]{0,30})(?:\\d{4,}|\\d{1,3}(?:\\pZ\\d{3})+)(?:,\\d{1,2})?|(?:\\d{4,}|\\d{1,3}(?:\\pZ\\d{3})+)(?:,\\d{1,2})?(\\s*(?:reais|contos?\\b|pila|paus\\b)|\\s*(?:por|ao|/|todo|cada)\\s*m[eê]s|\\s*mensa|[^0-9.;\\\\]{0,20}(?:s[aá]l(?:[aá]|\\\\+u00e1)?ri?[ou]|salary|ganh|receb|brut|l[ií]quid))", "$${1}[VALOR REDIGIDO]$${2}")'
 
 exporters:
   otlp_http/jaeger:

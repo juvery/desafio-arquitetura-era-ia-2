@@ -23,18 +23,25 @@ Opção 4.
 
 - **Captura.** `APP_ENV` é a única chave. Só `development` captura; qualquer outro valor, inclusive um erro de digitação, não captura. Todo conteúdo passa por `telemetry.set_content`.
 - **Caminho.** A aplicação exporta para o serviço `otel-collector`, e só ele fala com o Jaeger.
-- **Redação.** `otel/collector.yaml` troca, em qualquer ambiente: CPF, com ou sem pontuação; salário pelo rótulo, em qualquer formato; e todo valor a partir de R$ 1.000,00, para pegar salário sem rótulo. Vale para atributos, listas, eventos, nome e status do span. Se uma regra falhar, o lote é descartado.
+- **Redação.** `otel/collector.yaml` troca por um marcador, em qualquer ambiente:
+  - CPF, com ou sem pontuação;
+  - o número que vem depois de "salário" ou "remuneração", em qualquer valor;
+  - o que se lê como dinheiro de 1.000 para cima: `6.237`, `6237,00`, `6 mil`, `6k`;
+  - número de quatro dígitos ou mais perto de uma palavra de dinheiro: "ganho 6237 por mês", "6237 reais".
+
+  Atributo com CPF ou salário no nome sai inteiro, porque o valor pode ser um número. As regras valem para atributos, listas, eventos, nome e status do span. Se uma falhar, o lote é descartado.
 
 ## Consequências
 
 - Em `production` o suporte vê empresa, origem, trechos recuperados, similaridade, tokens e erros, mas não o texto. Para ver o texto, reproduz o caso em `development`.
 - Em `development`, um benefício de R$ 1.000,00 ou mais também aparece redigido.
-- Nome e saldo de férias não são redigidos. CPF como atributo numérico e salário sem rótulo abaixo de R$ 1.000,00 também passariam.
+- **O que ainda passa.** Em `development`, o salário que o colaborador digita por extenso ("seis mil"), abaixo de R$ 1.000,00 sem a palavra salário, ou longe de qualquer palavra de dinheiro ("caiu 6237 na conta", "o desconto de 6% sobre 3100"). Em qualquer ambiente, CPF ou salário gravado como número num atributo de outro nome; hoje nenhum é. Nome e saldo de férias não são redigidos.
 - As regras do Collector ficam em um grupo por contexto. Numa lista única, elas só valiam para spans com evento: o gate em `development` achou CPF no Jaeger por isso.
 - O Collector vira parte do caminho: se ele cair, os traces se perdem, e o assistente continua respondendo.
 
 ## Evidência
 
-- INC-06: `inc06-cpf-e-salario-fora-dos-traces`, `inc06-captura-decidida-pelo-ambiente` e `inc06-trace-com-um-span-por-etapa`. O CI roda o gate nos dois ambientes, e o item compara o ambiente pedido em `APP_ENV` com o que a aplicação declara no trace: em `production` prova que nada é capturado, e em `development`, que o conteúdo capturado chega redigido.
-- `docker compose exec -T app python - < tests/canario_redacao.py` manda CPF e salário ao Collector de propósito, em texto, JSON, lista, evento, nome e status, e confere o Jaeger.
+- INC-06: `inc06-cpf-e-salario-fora-dos-traces`, `inc06-salario-digitado-na-pergunta`, `inc06-captura-decidida-pelo-ambiente` e `inc06-trace-com-um-span-por-etapa`. O CI roda o gate nos dois ambientes, e o item compara o ambiente pedido em `APP_ENV` com o que a aplicação declara no trace: em `production` prova que nada é capturado, e em `development`, que o conteúdo capturado chega redigido.
+- `docker compose exec -T app python - < tests/canario_redacao.py` manda CPF e salário ao Collector de propósito, em texto, JSON, lista, número, evento, nome e status, e confere o Jaeger.
+- `tests/test_collector.py` aplica as regras do arquivo a 165 frases com salário digitado, e 2 valores passam. Na última medição, em 40 frases de quem não conhecia as regras, passaram 4; na versão anterior seriam 24.
 - `docker compose config | grep OTEL_EXPORTER` mostra o destino da aplicação: `http://otel-collector:4318`.
