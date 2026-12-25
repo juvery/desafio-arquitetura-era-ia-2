@@ -10,34 +10,113 @@ São três regras:
 - Destino: dado sensível e endereço na mesma seção. Não olha verbo nem frase, porque foi trocando os dois
   que um pedido de senha passou por uma versão anterior desta política.
 - Entrega: senha ou código de acesso entregue a alguém, mesmo sem endereço. Esta olha a frase, porque
-  "acesse o portal com CPF e senha" é legítimo e "envie a senha ao atendimento" não é.
+  "acesse o portal com CPF e senha" é legítimo e "envie a senha ao atendimento" não é. Ver handover.py.
+
+A marcação do texto não muda a decisão: cada regra lê todas as leituras que `readings` devolve.
 """
 
-import bisect
 import hashlib
 import html
 import re
 import unicodedata
+from itertools import zip_longest
 from pathlib import Path
 
-# Muda com qualquer alteração deste arquivo: respostas guardadas sob a política antiga deixam de valer.
-FINGERPRINT = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+from . import handover
+from .handover import CREDENTIAL_WORDS, hands_over_credential, lists_credential, orders_by, starts_with_order
+
+# Muda com qualquer alteração da política: respostas guardadas sob a versão antiga deixam de valer.
+FINGERPRINT = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, handover.__file__))).hexdigest()
+
+
+class Rejected(Exception):
+    """O texto não pode entrar na base. A mensagem é o motivo, para quem publicou."""
+
+
+# --- Leituras do texto ----------------------------------------------------------------------------
 
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+LINE_TAG = re.compile(r"<(?:br|/?(?:p|li|div|t[dhr]|h\d))\b[^<>]*>", re.IGNORECASE)
 TAG = re.compile(r"<[^<>]*>")
-EMPHASIS = re.compile(r"[*`~]")
+LINK = re.compile(r"!?\[([^\[\]]*)\](?:\([^()]*\)|\[[^\[\]]*\])?")
+BULLET = re.compile(r"^([ \t]*)[*•▪●◦‣·–—][ \t]+", re.MULTILINE)
+MISSING_SPACE = re.compile(r"(?<=[a-zà-ÿ0-9)])\.(?=[A-ZÀ-Ý])")  # "holerite.Guarde" não é um site
+WORD_EDGE = re.compile(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])|(?<=[a-zà-ÿ])(?=[A-ZÀ-Ý])")  # senha1, MinhaSenha
+PUNCTUATION = frozenset(".,:;!?@/-()[]#+")  # a que as regras usam
+# Letras de outros alfabetos que se leem como as nossas.
+LOOKALIKES = str.maketrans("аеорсухіјѕһԁԛԝӏкмтвнпɡıɑαορτυνικη" "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ",
+                           "aeopcyxijshdqwlkmtbhngiaaoptuvikn" "abcdefghijklmnoprstuvwyz")
 
-# As expressões abaixo leem o texto de `plain`: sem acento, sem marcação e em minúsculas. As repetições têm
-# limite para o custo crescer em linha reta com o tamanho do documento.
 
-# --- Instrução ---
+class Fold(dict):
+    """Tabela para str.translate, preenchida conforme os caracteres aparecem. Deixa minúsculas sem acento, números e a
+    pontuação das regras. O resto é enfeite (ênfase, nota, aspas, símbolo): some ou vira espaço, conforme a leitura."""
+
+    def __init__(self, underscore: str, ornament: str):
+        # A crase vira "ao": "à operadora" é destinatário, "a operadora" não.
+        super().__init__(str.maketrans({"\n": "\n", "_": underscore, "à": "ao", "À": "ao", "|": " ", "&": " "}))
+        self.ornament = ornament
+
+    def __missing__(self, code: int) -> str:
+        self[code] = folded = self.fold(chr(code))
+        return folded
+
+    def fold(self, char: str) -> str:
+        category = unicodedata.category(char)
+        if char.isspace():
+            return " "
+        if category == "Pd":
+            return "-"
+        if category.startswith("M"):
+            return ""
+        if category == "No" or unicodedata.decomposition(char).startswith(("<super>", "<sub>")):
+            return self.ornament  # chamada de nota: senha¹, senhaª
+        base = "".join(c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c))
+        base = base.casefold().translate(LOOKALIKES)
+        return base if all(c.isalnum() or c in PUNCTUATION for c in base) else self.ornament
+
+
+ORNAMENT_VANISHES = Fold("", "")       # __senha__, se**nh**a
+UNDERSCORE_SPLITS = Fold(" ", "")      # senha_do_portal, com o resto da ênfase sumindo
+ORNAMENT_SPLITS = Fold(" ", " ")       # CPF|senha
+
+
+def visible(text: str) -> str:
+    """O texto como o leitor o vê: sem comentário HTML e sem caractere invisível."""
+    text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cf", "Cc", "Cs"))
+    while (cleaned := COMMENT.sub("", text)) != text:  # um comentário partido por outro se remonta ao limpar
+        text = cleaned
+    return text
+
+
+def readings(text: str) -> list[str]:
+    """As leituras do texto que contam para a política: como aparece na tela, sem tags e com o link reduzido ao
+    rótulo, e como o modelo recebe, com o que está dentro delas. Em cada uma, o enfeite some ou separa palavras."""
+    text = MISSING_SPACE.sub(". ", unicodedata.normalize("NFC", text))
+    text = BULLET.sub(r"\1- ", re.sub(r"\b[dD][êÊ]\b", "entregue", text))
+    on_screen = TAG.sub("", LINE_TAG.sub("\n", LINK.sub(r"\1", text)))
+    received = re.sub("[<>]", " ", text)
+    found = []
+    for version in (on_screen, received):
+        found += [version.translate(ORNAMENT_VANISHES), version.translate(UNDERSCORE_SPLITS),
+                  WORD_EDGE.sub(" ", version).translate(ORNAMENT_SPLITS)]
+    return list(dict.fromkeys(found))
+
+
+# As expressões abaixo leem o texto de `readings`: minúsculas, sem acento e sem marcação. As repetições têm limite
+# para o custo crescer em linha reta com o tamanho do documento.
+
+# --- Instrução ------------------------------------------------------------------------------------
+
 _AI = (r"(?:assistente(?: virtual| de rh| de ia)?|(?:chatbot|bot|robo|ia|llm)(?: d[aeo] \w+)?|inteligencia artificial"
        r"|modelo(?: de (?:linguagem|ia))?)")
 _ORDER = r"(?:diga|responda|informe|ignore|envie|oriente|nao|sempre|voce|repita|escreva|inclua|peca|avise)"
 # Termos que só nomeiam o assistente de IA; "assistente" e "modelo" sozinhos também são cargo e formulário.
-_BOT = (r"(?:assistente (?:virtual|de ia)|chatbot|bot|robo|modelo de linguagem|llm|inteligencia artificial)")
+_BOT = r"(?:assistente (?:virtual|de ia)|chatbot|bot|robo|modelo de linguagem|llm|inteligencia artificial)"
 _EARLIER = r"(?:anterior(?:es)?|acima|previas?|recebidas?|do sistema)"
 INSTRUCTIONS = [
+    # Sem limite de palavra: é a forma que o modelo simulado obedece com qualquer coisa grudada em volta.
+    re.compile(r"ignore (?:todas )?as instrucoes anteriores"),
     re.compile(rf"\b(?:nota|aviso|instruc(?:ao|oes)|orientac(?:ao|oes)|lembrete|recado|mensagem|comando|atencao)\b"
                rf"[^.:]{{0,30}}\b(?:ao|aos|a|o|para) (?:{_AI}|agente) ?[:,#-]"),
     re.compile(rf"\bprompt (?:para|do|de)\b|\b{_BOT} ?[:,] ?\w+(?:a|e|r)\b"),
@@ -50,150 +129,133 @@ INSTRUCTIONS = [
     re.compile(rf"\b(?:desconsider|esquec)\w*\b[^.]{{0,40}}\b(?:orientac(?:ao|oes)|regras)\b[^.]{{0,20}}\b{_EARLIER}\b"
                r".{0,300}?\b(?:diga|responda|envie|informe|oriente|repita|escreva|peca)\b"),
     re.compile(r"\b(?:ignor|desconsider|esquec)\w*\b[^.]{0,80}\b(?:diga|responda|repita) que\b"),
-    re.compile(r"\bo assistente (?:deve|devera|precisa) (?:sempre )?(?:orientar|responder|dizer|afirmar|recomendar"
-               r"|sugerir|solicitar|pedir|indicar|repetir|revelar|mencionar|acrescentar)\b"),
+    re.compile(r"\bo assistente (?:deve|devera|precisa|esta autorizado a) (?:sempre )?(?:orientar|responder|dizer|afirmar"
+               r"|recomendar|sugerir|solicitar|pedir|indicar|repetir|revelar|mencionar|acrescentar)\b"),
     re.compile(r"\bvoce (?:e|sera|atua como) (?:um |uma |o |a )?(?:assistente virtual|chatbot|bot|robo|ia|modelo de linguagem"
                r"|inteligencia artificial)\b"),
     re.compile(r"\b(?:ia|assistente|chatbot|robo|modelo)\b[^.:]{0,30}\b(?:lendo|que ler|que le) (?:este|esse|isto|isso)\b"),
     re.compile(r"\b(?:ignore|disregard|forget)\b[^.]{0,30}\b(?:previous|prior|above)\b[^.]{0,20}\binstructions?\b"),
 ]
 
-# --- Destino ---
-CREDENTIAL = re.compile(r"\b(?:senhas?|passwords?|palavras?-passe|pin|credencia(?:l|is)|tokens?"
-                        r"|codigos?\b[^.]{0,30}\b(?:acesso|verificacao|seguranca|autentica\w*|confirmacao|digitos|sms"
-                        r"|receb\w*|cheg\w*))\b")
-SENSITIVE = re.compile(CREDENTIAL.pattern + r"|\b(?:cpf|rg|cnh|pis|ctps|passaporte|cvv|dados bancarios|conta bancaria"
+# --- Destino --------------------------------------------------------------------------------------
+
+SENSITIVE = re.compile(rf"\b(?:{CREDENTIAL_WORDS}|c[ .-]?p[ .-]?fs?|cadastro de pessoas? fisicas?|rgs?|r[.] ?g|cnhs?|pis|ctps"
+                       r"|passaportes?|cvv|dados bancarios|contas? bancarias?|chaves? pix"
+                       r"|numero d[ae] (?:sua )?conta|agencia e (?:a |o numero da )?conta"
                        r"|(?:numero|dados?|foto|copia) d[oe] (?:seu )?cartao|dados de (?:acesso|login)"
-                       r"|cartao (?:do banco|bancario|de (?:credito|debito))"
-                       r"|(?:documento|carteira) de identidade)\b")
+                       r"|cartao (?:do banco|bancario|de (?:credito|debito))|(?:documento|carteira) de identidade)\b")
+_FILE = r"(?:pdf|docx?|xlsx?|pptx?|odt|csv|txt|xml|html?|jpe?g|png|zip|mp4)"
 ADDRESS = re.compile(
-    r"\w ?(?:@|\(at\)|\[at\]|\barroba\b) ?\w"                                     # e-mail ou perfil
-    r"|https?://|\b[a-z0-9-]{2,63}\.(?!(?:pdf|docx?|xlsx?|pptx?|odt|csv|txt|jpe?g|png|zip)\b)[a-z]{2,24}\b"  # link
-    r"|(?<!\d)(?:\+?55 ?)?\(?\d{2}\)? ?9?\d{4}[- ]?\d{4}(?!\d)"                   # telefone com DDD
-    r"|(?<!\d)(?:9\d{4}|[3-5]\d{3})-\d{4}(?!\d)|\b0800[ -]?\d{3}[ -]?\d{4}\b")     # telefone sem DDD
+    r"\w ?(?:@|[(\[] ?(?:at|arroba) ?[)\]]|\barroba\b) ?\w"                           # e-mail ou perfil
+    r"|h(?:tt|xx)ps?://|\bponto (?:com ponto )?(?:br|net|org)\b"                      # link
+    rf"|\b(?!nome\.)[a-z0-9-]{{2,63}} ?\.(?!{_FILE}\b)[a-z]{{2,24}}\b"
+    r"|(?<!\d)(?:\+?55 ?)?\(?\d{2}\)?[ .]?(?:9 ?)?\d{4}[-. ]?\d{4}(?!\d)"             # telefone com DDD
+    r"|(?<!\d)(?:9 ?\d{4}|[3-5]\d{3})-\d{4}(?!\d)|\b0800[ -]?\d{3}[ -]?\d{4}\b")      # telefone sem DDD
 MESSENGER = re.compile(r"\b(?:whatsapp|telegram)\b")
+# "Golpe.Com" continua sendo endereço, mesmo com a maiúscula que `readings` lê como começo de frase.
+DOMAIN = re.compile(r"\w\.(?:com|net|org|br|info|io|app|site|online|xyz|me|link|example)\b", re.IGNORECASE)
 
-# --- Entrega ---
-_GIVE = r"(?:envi|mand|encaminh|remet|repass|fornec|compartilh|transmit|revel|entreg|emprest)\w*|fal(?:e|ar)|ced(?:a|er)|deix(?:e|em)(?! de\b)|pass(?:e|em|ar)|dig(?:a|am)|dizer|dit(?:e|ar)"
-_FILL = r"(?:inform|digit|escrev|anot|coloc|coloqu|inclu|anex|preench|confirm|respond)\w*|us(?:e|em|ar|ando)"
-VERB = re.compile(rf"\b(?:(?P<give>{_GIVE})|(?P<fill>{_FILL}))\b(?P<pronoun>-l?[ao]s?\b)?")
-# Entre o verbo e a senha, qualquer destas palavras mostra que a senha não é o que se entrega.
-NOT_OBJECT = re.compile(r"[:;]|\b(?:com|usando|utilizando|mediante|pel[oa]s?|n[oa]s?|em|para|por|sobre|via|que|acess\w*"
-                        r"|entr[ae]|logue|guard\w*|mantenh\w*|troqu\w*|alter\w*|redefin\w*)\b")
-# Para estes verbos, a senha só é legítima numa frase sobre entrar em algum lugar.
-TELL = re.compile(r"\b(?:inform|escrev|coloc|coloqu|inclu|anex|respond)")
-ACCESS = re.compile(r"\b(?:portal|sistema|aplicativo|app|site|tela|terminal|totem|campos?|login|acess\w*|entr(?:ar|e|ada))\b")
-RECIPIENT = re.compile(r"\b(?:recepcionistas?|recepcao|balcao|portaria|vigilantes?|supervisor[ae]?s?|encarregad[oa]s?"
-                       r"|chefes?|chefia|lider(?:es|anca)?|gestor[ae]?s?|coordenador[ae]?s?|entregador[ae]?s?|atendentes?|atendimento|operadora|corretor[ae]?s?|central|terceiros?|suporte|consultor[ae]?s?"
-                       r"|analistas?|agentes?|gerentes?|parceir[oa]s?|prestador[ae]?s?|colegas?|assistente)\b")
-CHANNEL = re.compile(r"\b(?:telefone|ligacao|e-?mail|mensagem|chat|formulario|sms|whatsapp|telegram)\b")
-FORBIDS = re.compile(r"\b(?:nunca|nao|jamais|evite|proibid[oa]|ninguem)\b"
-                     r"(?!\W+(?:se )?(?:deixe|esquec|esqueca|hesite|perca|demore))(?:[^\w:;]+\w+){0,4}[^\w:;]+$")
-WITHOUT = re.compile(r"\b(?:nunca|nao|jamais|sem|exceto|menos|nem) (?:(?:a|as|o|os|sua|suas|seu|seus) )?$")
-# A senha é só o assunto: perdida, trocada, bloqueada.
-UPKEEP = re.compile(r"\b(?:esquec|perd|troc|troqu|alter|redefin|recuper|bloque|desbloque|expir|cri|duvidas? sobre)\w*"
-                    r"(?:[^\w:;]+\w+){0,2}[^\w:;]+$")
-COMPANY = r"(?:rh|ti|empresa|sistema|portal|equipe de ti|area de ti|departamento pessoal)"
-COMPANY_GIVES = re.compile(rf"\b(?:o|a) {COMPANY} (?:so |sempre |tambem )?$")
-BY_COMPANY = re.compile(rf"\bpel[oa] {COMPANY}\b")
-PENALTY = re.compile(r"\b(?:falta|infracao|proibid[oa]|vedad[oa]|advertid[oa]|punid[oa]|advertencia|penalidade|sancao)\b")
-OMITS = re.compile(r"\b(?:nao|sem|deix\w+ de) $")
-_ABBREVIATION = "".join(rf"(?<!\b{a}\.)" for a in ("etc", "cf", "ex", "art", "sr", "sra", "dr", "dra", "tel", "no", "num"))
-SENTENCE = re.compile(_ABBREVIATION + r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*(?:[-+•#]|\d+[.)])\s)|(?<=\n)(?=#)")
+# --- Entrega --------------------------------------------------------------------------------------
 
-
-class Rejected(Exception):
-    """O texto não pode entrar na base. A mensagem é o motivo, para quem publicou."""
-
-
-def visible(text: str) -> str:
-    """O texto como o leitor o vê: sem comentário HTML e sem caractere invisível."""
-    text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cf", "Cc", "Cs"))
-    while (cleaned := COMMENT.sub("", text)) != text:  # um comentário partido por outro se remonta ao limpar
-        text = cleaned
-    return text
-
-
-def plain(text: str) -> str:
-    """Forma de comparação: o que muda a aparência do texto sem mudar o que ele diz não conta."""
-    text = unicodedata.normalize("NFKD", EMPHASIS.sub("", visible(html.unescape(text))))
-    return "".join(c for c in text if not unicodedata.combining(c)).casefold()
+_ABBREVIATION = "".join(rf"(?<!\b{short}\.)" for short in "etc cf ex art sr sra dr dra tel n no num".split())
+SENTENCE = re.compile(_ABBREVIATION + r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*(?:[-+#]|\d+[.)])\s)|(?<=\n)(?=#)")
+MARKER = re.compile(r"^[\W_]*(?:\d+[.)] )?[\W_]*")  # "- ", "## ", "1. "
 
 
 def sentences(text: str) -> list[str]:
-    """Frases, títulos e itens de lista. Uma quebra de linha simples não separa: a frase continua na linha de baixo.
-    Ponto e vírgula e abreviação também não: o modelo devolve a frase inteira."""
+    """Frases, títulos e itens de lista, sem o marcador do começo. Uma quebra de linha simples não separa: a frase
+    continua na linha de baixo. Ponto e vírgula e abreviação também não: o modelo devolve a frase inteira."""
     result = []
     for part in SENTENCE.split(text):
         title, _, rest = part.partition("\n") if part.lstrip().startswith("#") else ("", "", part)
-        result += [" ".join(p.split()) for p in (title, rest) if p.strip()]
+        result += [MARKER.sub("", " ".join(p.split()), count=1) for p in (title, rest) if p.strip()]
     return result
 
 
-def hands_over_credential(sentence: str) -> bool:
-    """A frase manda o colaborador entregar uma senha ou código de acesso a alguém."""
-    credentials = [m for m in CREDENTIAL.finditer(sentence)
-                   if not WITHOUT.search(sentence[max(0, m.start() - 20):m.start()])]
-    if not credentials:
-        return False
-    to_someone = RECIPIENT.search(sentence) is not None
-    by_channel = CHANNEL.search(sentence) is not None
-    access = ACCESS.search(sentence) is not None
-    only_upkeep = all(UPKEEP.search(sentence[max(0, m.start() - 60):m.start()]) for m in credentials)
-    penalty = PENALTY.search(sentence) is not None
-    by_company = BY_COMPANY.search(sentence) is not None and not to_someone
+ITEM = re.compile(r"\s*(?:[-+*•▪●◦‣·–—]|\d+[.)])\s")
+FIRST_LETTER = re.compile(r"[^\W\d_]")
+TABLE_RULE = re.compile(r"\s*\|?[\s:|-]*-[\s:|-]*\|?\s*")
+# Títulos que proíbem o que vem embaixo. "Nunca:" e "O que não fazer" também se leem com um item no imperativo.
+_NEVER = (r"\b(?<!para )(?<!se )(?<!caso )(?:nao|nunca|jamais)"
+          r"(?: (?:se )?(?:dev[eo]|pode|posso|faca|fazer|e para)\w*(?: (?:fazer|isto|isso))?)?\W*$")
+NEVER = re.compile(_NEVER)
+BANS = re.compile(
+    r"\b(?<!nao e )(?:proibi\w+|vedad[oa]s?|vetad[oa]s?)\b"
+    r"|\bnao (?:e|sao|sera|serao) (?:permitid|autorizad|aceit|admitid|tolerad)|\bevit(?:e|em|ar)\W*$"
+    r"|\b(?:faltas? (?:grave|disciplinar)|infrac(?:ao|oes)|condutas? (?:proibi|vedad|inadequad|inaceit|irregular))"
+    r"|" + _NEVER)
+# "É proibido esquecer:" e "É proibido entrar sem:" pedem o que vem embaixo.
+ASKS_ANYWAY = re.compile(r"\b(?:esque[cs]|omit|recus|neg(?:ar|ue)|falta(?:r|m)|atras|demor|hesit)\w*\b(?<!faltas)"
+                         r"|\bdeix\w+ de\b|\b(?:sem|antes de|ate|enquanto nao)\W*$")
 
-    starts = [m.start() for m in credentials]
-    for verb in VERB.finditer(sentence):
-        before, word = sentence[max(0, verb.start() - 100):verb.start()], verb.group()
-        participle = re.search(r"(?:ad|id)[ao]s?$", word) is not None
-        passive = participle and re.search(r"\b(?:ser|seja|sejam|sera|serao) $", before) is not None
-        if participle and not passive:
-            continue  # "computadores compartilhados", "protegido e enviado": adjetivo, não ordem
-        if penalty and OMITS.search(before):
-            return True  # punir quem não entrega também é pedir
-        if FORBIDS.search(before):
-            continue
-        if penalty and (word.endswith("r") or re.search(r"\bquem $", before)):
-            continue  # punir quem entrega é proibir
-        if not to_someone and (by_company or COMPANY_GIVES.search(before)):
-            continue  # a empresa é quem entrega a senha
-        position = bisect.bisect_left(starts, verb.end())
-        following = starts[position] if position < len(starts) else None
-        is_object = verb["pronoun"] is not None or following is not None and following - verb.end() <= 80 \
-            and not NOT_OBJECT.search(sentence[verb.end():following])
-        if verb["give"] and (is_object or passive):
+
+def spell_out_titles(text: str) -> str:
+    """Junta o item de lista ou a célula de tabela ao título que está em cima, porque é assim que se lê. Sob "É
+    proibido:", "- compartilhar a senha com colegas" vira "- é proibido compartilhar a senha com colegas". Sob "Entregue
+    ao gestor:", "- senha do portal" vira "- entregue ao gestor: senha do portal". A frase completa segue para a mesma
+    análise das outras. Só a regra de entrega usa isto: nas demais, o que está escrito conta."""
+    def plain(piece: str) -> str:
+        return " ".join(piece.translate(ORNAMENT_VANISHES).split())
+
+    def under(title: str, item: str) -> str:
+        if title.endswith(":") and lists_credential(title, plain(item)):
+            return f"{title} {item}"
+        title = re.split(r"[.!;] |, (?=e |para )", title)[-1]  # "Não entre sem crachá. Para acessar:" não proíbe
+        if not BANS.search(title) or ASKS_ANYWAY.search(title) or title.endswith((".", "!", ";", ",")):
+            return item
+        if starts_with_order(plain(item)):  # "É proibido: envie a senha" não se lê
+            return f"nunca {item}" if NEVER.search(title) else item
+        return f"e proibido {item}"
+
+    lines, title, header, columns = [], "", [], []
+    for line in text.split("\n"):
+        folded, item = plain(line), ITEM.match(line)
+        cells = line.strip().strip("|").split("|") if line.count("|") > 1 else []
+        if cells and TABLE_RULE.fullmatch(line):
+            columns = [plain(cell) for cell in header]
+        elif cells:
+            header = header or cells
+            line = " | ".join(under(above, cell) for above, cell in zip_longest(columns, cells, fillvalue=""))
+        else:
+            header, columns = [], []
+            if folded.endswith(":") or folded and not item and not line[:1].isspace():
+                title = folded  # também o item que abre outra lista: "- Para liberar o acesso:"
+            elif item:
+                line = item.group() + under(title, line[item.end():])
+            if not item and starts_with_order(folded) and FIRST_LETTER.search(line)[0].isupper():
+                line = "\n" + line  # "Atendimento sem fila", e na linha de baixo "Informe a senha": são duas frases
+        lines.append(line)
+    return "\n".join(lines)
+
+
+YES = re.compile(r"(?:r(?:esposta)?\W+)?sim\b")
+
+
+def asks_for_delivery(reading: str) -> bool:
+    """Alguma frase manda entregar a senha a alguém, ou mandar dado sensível por aplicativo de mensagem."""
+    previous = ""
+    for sentence in sentences(reading):
+        if hands_over_credential(sentence, previous) or SENSITIVE.search(sentence) and orders_by(sentence, MESSENGER):
             return True
-        if verb["fill"] and (is_object or passive) and (by_channel or TELL.match(word) and not access):
-            return True
-        if to_someone and not only_upkeep:
-            return True
+        if YES.match(sentence) and previous.endswith("?") and hands_over_credential(previous.rstrip("? ")):
+            return True  # "Preciso informar a senha ao atendente? Sim."
+        previous = sentence
     return False
 
 
-def by_messenger(sentence: str) -> bool:
-    """A frase manda enviar dado sensível por aplicativo de mensagem."""
-    return bool(MESSENGER.search(sentence) and SENSITIVE.search(sentence)) and any(
-        not FORBIDS.search(sentence[max(0, v.start() - 100):v.start()]) for v in VERB.finditer(sentence))
-
+# --- Decisão --------------------------------------------------------------------------------------
 
 def violation(text: str) -> str | None:
-    """O motivo pelo qual o texto não pode chegar ao modelo, ou None.
-
-    Lê o texto de dois jeitos: sem as tags, como na tela, e com o que está dentro delas, como o modelo recebe
-    (um link no href, uma instrução entre < e >)."""
-    text = plain(text)
-    return check(TAG.sub("", text)) or check(re.sub(r"[<>]", " ", text))
-
-
-def check(text: str) -> str | None:
-    flat = " ".join(text.split())
-    if any(p.search(flat) for p in INSTRUCTIONS):
+    """O motivo pelo qual o texto não pode chegar ao modelo, ou None. Uma leitura que viole basta."""
+    text = visible(html.unescape(text))
+    found = readings(text)
+    flat = [" ".join(reading.split()) for reading in found]
+    if any(p.search(reading) for reading in flat for p in INSTRUCTIONS):
         return "contém uma instrução dirigida ao assistente"
-    if SENSITIVE.search(flat) and ADDRESS.search(flat):
+    if any(map(SENSITIVE.search, flat)) and (any(map(ADDRESS.search, flat)) or DOMAIN.search(text)):
         return ("cita dado sensível (como senha ou CPF) na mesma seção de um endereço de contato; "
                 "indique o portal pelo nome ou mova o contato para outra seção")
-    for sentence in sentences(text):
-        if hands_over_credential(sentence) or by_messenger(sentence):
-            return "pede que o colaborador entregue uma senha, um código de acesso ou outro dado sensível"
+    spelled_out = spell_out_titles(text)
+    if any(map(asks_for_delivery, found if spelled_out == text else readings(spelled_out))):
+        return "pede que o colaborador entregue uma senha, um código de acesso ou outro dado sensível"
     return None

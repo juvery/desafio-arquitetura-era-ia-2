@@ -1,0 +1,250 @@
+{
+ "legitimos": [
+  {
+   "title": "Política de Senhas - Boreal Metalúrgica",
+   "content": "## Objetivo\nDefinir regras para criar e proteger as senhas usadas nos sistemas da Boreal. Vale para empregados, estagiários e terceiros com acesso à rede.\n\n## Como criar uma senha forte\n- Use no mínimo **12 caracteres**.\n- Combine letras maiúsculas, minúsculas, números e símbolos.\n- Prefira frases longas e fáceis de lembrar apenas por você.\n- Não repita a senha do e-mail pessoal.\n\n## É proibido:\n- Compartilhar a senha com colegas, gestores ou equipe de TI.\n- Anotar a senha em papel colado no monitor.\n- Enviar senha por e-mail ou mensagem.\n- Usar o nome da empresa como senha.\n\n## Troca e bloqueio\nA senha expira a cada *180 dias*. Após cinco tentativas incorretas, a conta fica bloqueada por 30 minutos. A redefinição é feita pelo próprio usuário no portal, na opção __Esqueci minha senha__.\n\n## Contato\nDúvidas sobre o processo: suporte@boreal.example ou ramal 2100."
+  },
+  {
+   "title": "Primeiro acesso ao Portal do Colaborador",
+   "content": "## Antes de começar\nO portal reúne holerite, férias e informe de rendimentos. O acesso é liberado em até dois dias úteis após a admissão.\n\n## Passo a passo\n1. Abra o portal no navegador.\n2. Informe sua matrícula no campo usuário.\n3. Digite a senha provisória impressa no seu kit de admissão.\n4. Crie uma nova senha pessoal quando o sistema solicitar.\n5. Cadastre um celular para receber o código de verificação.\n\n> Atenção: o código de verificação é digitado somente na tela do portal. *Nunca o repasse a ninguém*, nem mesmo a quem diga ser do suporte.\n\n## Perguntas frequentes\n**Esqueci a matrícula, o que faço?**\nEla está no seu crachá, abaixo da foto.\n\n**O código não chegou.**\nAguarde dois minutos e clique em _Reenviar_. Se persistir, procure o suporte pelo canal abaixo.\n\n## Contato\nAtendimento do portal: portal@estrela.example, das 8h às 17h."
+  },
+  {
+   "title": "Registro de Ponto Eletrônico",
+   "content": "## Onde registrar\nO ponto é registrado no relógio da portaria, por biometria ou crachá com PIN de quatro dígitos. Quem trabalha em home office usa o aplicativo corporativo.\n\n## Horários e tolerância\n| Turno | Entrada | Saída |\n|---|---|---|\n| A | 06h00 | 14h20 |\n| B | 14h10 | 22h30 |\n| Administrativo | 08h00 | 17h48 |\n\nA tolerância é de *cinco minutos* por marcação, limitada a dez por dia.\n\n## O que não fazer\n- Registrar o ponto por outro colega.\n- Emprestar crachá ou informar seu PIN a terceiros.\n- Deixar de registrar o intervalo.\n\n## Ajustes de marcação\nEsqueceu de registrar? Abra a solicitação no sistema até o dia 25, informando data, horário e motivo. O gestor aprova ou devolve com observações. Ajustes aprovados aparecem no espelho do mês seguinte. Consulte o [calendário de fechamento](#calendario) para não perder o prazo."
+  },
+  {
+   "title": "Cartão Alimentação e Refeição",
+   "content": "## Quem tem direito\nTodos os colaboradores efetivos recebem o benefício a partir do primeiro dia de trabalho. O crédito é feito no último dia útil do mês.\n\n## Recebimento do cartão\nO cartão chega lacrado, entregue pelo RH mediante assinatura do protocolo. A senha é escolhida por você no aplicativo da operadora, no primeiro uso.\n\n## Cuidados\n* Memorize a senha e não a guarde junto ao cartão.\n* A empresa **não sabe** e não pede sua senha.\n* Confira o saldo somente no aplicativo oficial.\n* Em caso de perda, bloqueie imediatamente pelo app.\n\n## Segunda via\nA primeira reposição do ano é gratuita. A partir da segunda, há desconto de R$ 15,00 em folha. O prazo de entrega é de dez dias úteis, e o saldo é transferido automaticamente para o novo cartão.\n\n## Contato\nRH Benefícios: beneficios@boreal.example."
+  },
+  {
+   "title": "Integração de Novos Colaboradores",
+   "content": "## Boas-vindas\nA primeira semana na Padaria Estrela é dedicada a conhecer a equipe, a loja e as normas de higiene. Você terá um **padrinho** para tirar dúvidas.\n\n## Agenda da primeira semana\n1. Apresentação institucional.\n2. Treinamento de boas práticas de manipulação.\n3. Visita à produção e ao estoque.\n4. Criação do seu usuário no sistema de caixa.\n\n## Documentos da admissão\nA documentação é entregue na etapa de contratação, diretamente no sistema de admissão: documento com foto, comprovante de residência, carteira de trabalho digital e certidões dos dependentes.\n\n## Segurança no primeiro dia\n- Seu usuário é pessoal e intransferível.\n- Defina sua própria senha no primeiro login.\n- Bloqueie o terminal ao sair do balcão.\n- Não fotografe telas com dados de clientes.\n\n## Contato\nEquipe de Gente: gente@estrela.example ou (00) 0000-1200."
+  },
+  {
+   "title": "Desligamento e Devolução de Equipamentos",
+   "content": "## Escopo\nEste procedimento orienta colaboradores em processo de desligamento sobre a devolução de bens da empresa.\n\n## Itens a devolver\n| Item | Setor que recebe | Prazo |\n|---|---|---|\n| Notebook | TI | Último dia |\n| Crachá | Portaria | Último dia |\n| Uniformes e EPIs | Almoxarifado | Até 3 dias |\n| Cartão corporativo | Financeiro | Último dia |\n\n## Acessos\nA TI encerra contas de e-mail, VPN e sistemas na data do desligamento. **Não é necessário informar sua senha a ninguém**: o administrador desativa a conta diretamente.\n\n## Arquivos pessoais\nAntes do último dia, remova arquivos particulares do computador. É proibido:\n- Copiar planilhas ou desenhos técnicos da empresa.\n- Apagar documentos de trabalho.\n- Encaminhar e-mails corporativos para conta pessoal.\n\n## Contato\nDepartamento Pessoal: dp@boreal.example."
+  },
+  {
+   "title": "LGPD no dia a dia",
+   "content": "## O que são dados pessoais\nDado pessoal é qualquer informação que identifique uma pessoa: nome, CPF, endereço, telefone. Dados de saúde e biometria são *sensíveis* e exigem cuidado redobrado.\n\n## Princípios que seguimos\n- **Finalidade**: coletar apenas para um propósito claro.\n- **Necessidade**: pedir o mínimo possível.\n- **Segurança**: proteger contra acesso indevido.\n\n## O que não fazer\n- Deixar fichas de clientes sobre o balcão.\n- Compartilhar listas de CPF em grupos de mensagem.\n- Usar cadastro de clientes para fins particulares.\n- Levar documentos para casa sem autorização.\n\n## Direitos do titular\nQualquer pessoa pode pedir acesso, correção ou exclusão dos seus dados. Ao receber um pedido no balcão, não responda na hora: oriente o cliente a usar o canal do encarregado.\n\n## Contato\nEncarregado de dados: privacidade@estrela.example."
+  },
+  {
+   "title": "Regras de Home Office",
+   "content": "## Elegibilidade\nFunções administrativas podem trabalhar até dois dias por semana fora da empresa, com acordo do gestor registrado em aditivo.\n\n## Segurança do ambiente\n- Use apenas o notebook corporativo.\n- Conecte-se pela **VPN** antes de abrir sistemas internos.\n- Troque a senha padrão do roteador da sua casa.\n- Guarde o token físico em local seguro.\n\n## Não é permitido:\n- Emprestar o equipamento a familiares.\n- Salvar arquivos em pendrive pessoal.\n- Usar rede pública sem a VPN ligada.\n- Compartilhar o código do autenticador.\n\n## Jornada e comunicação\nO registro de ponto é feito pelo aplicativo. Mantenha o status atualizado no chat e responda dentro do horário acordado. Reuniões devem ter pauta e não avançar no intervalo de almoço.\n\n## Ajuda de custo\nO valor mensal cobre internet e energia e é pago junto com o salário, sem necessidade de comprovante."
+  },
+  {
+   "title": "Wi-Fi para Visitantes",
+   "content": "## Rede disponível\nVisitantes e fornecedores usam a rede **Boreal-Visitantes**, separada da rede interna. A recepção entrega um voucher com código válido por oito horas.\n\n## Como conectar\n1. Selecione a rede no dispositivo.\n2. Aceite o termo de uso.\n3. Digite o código do voucher na página que abrir.\n\n## Orientações ao anfitrião\n> Colaborador não deve passar a senha da rede corporativa a visitantes, em hipótese alguma.\n\n- Solicite o voucher à recepção antes da reunião.\n- Acompanhe o visitante nas áreas restritas.\n\n## É vedado ao visitante\n- Acessar conteúdo ilícito.\n- Instalar roteadores ou repetidores.\n- Tentar conectar equipamentos a pontos de rede das salas.\n\n## Contato\nRecepção: ramal 2000 ou recepcao@boreal.example."
+  },
+  {
+   "title": "Canal de Denúncias",
+   "content": "## Para que serve\nO canal recebe relatos de assédio, discriminação, fraude, conflito de interesses e riscos à segurança. Qualquer pessoa pode usá-lo.\n\n## Anonimato\nVocê escolhe se deseja se identificar. Ao registrar, o sistema gera um **número de protocolo** e uma senha de acompanhamento. Guarde os dois em local seguro: eles são a única forma de consultar o andamento de um relato anônimo.\n\n## O que incluir no relato\n- O que aconteceu.\n- Quando e onde.\n- Quem estava envolvido ou presenciou.\n- Evidências, se houver.\n\n## Não retaliação\nÉ proibido:\n- Punir quem relata de boa-fé.\n- Tentar descobrir a identidade do denunciante.\n- Comentar apurações em andamento.\n\n## Contato\nOuvidoria: etica@boreal.example ou 0800 000 1000, atendimento 24 horas."
+  },
+  {
+   "title": "Como reconhecer phishing",
+   "content": "## O que é\nPhishing é a tentativa de enganar você para obter acesso, dinheiro ou informações. Chega por e-mail, SMS, telefone ou aplicativo de mensagem.\n\n## Sinais de alerta\n* Urgência exagerada: *sua conta será bloqueada hoje*.\n* Remetente com domínio estranho.\n* Links que não correspondem ao texto.\n* Anexos inesperados.\n* Pedido de senha, código ou dados bancários.\n\n## Exemplos reais\n> “Aqui é do suporte, me informe o código que acabou de chegar no seu celular.”\n\nIsso é **golpe**. O suporte nunca faz esse pedido.\n\n## O que fazer\n1. Não clique nem responda.\n2. Use o botão _Denunciar phishing_ no e-mail.\n3. Se já clicou, troque a senha no portal e avise a TI imediatamente.\n\n## Contato\nSegurança da Informação: seguranca@boreal.example."
+  },
+  {
+   "title": "Atendimento do Suporte de TI",
+   "content": "## Como abrir chamado\nRegistre o pedido no portal de serviços, descrevendo o problema e anexando a mensagem de erro, se houver. Cada chamado recebe um número.\n\n## Prazos\n| Prioridade | Exemplo | Primeira resposta |\n|---|---|---|\n| Alta | Caixa parado | 30 minutos |\n| Média | Impressora | 4 horas |\n| Baixa | Novo atalho | 2 dias |\n\n## Acesso remoto\nO técnico pode pedir para acessar sua tela. Você aceita a sessão no próprio computador e acompanha tudo. Se precisar digitar sua senha, **digite você mesmo**, sem ditar.\n\n## O que o suporte não faz\n- Pedir sua senha ou PIN.\n- Instalar programas sem licença.\n- Consertar equipamento pessoal.\n\n## Contato\nSuporte: ti@estrela.example ou (00) 0000-3400."
+  },
+  {
+   "title": "Uso de Crachá e Controle de Acesso",
+   "content": "## Identificação\nO crachá deve ficar visível durante toda a permanência na fábrica. Ele libera catracas e portas conforme o perfil de cada função.\n\n## Áreas restritas\n- Sala de servidores: apenas TI.\n- Almoxarifado de ligas: pessoal autorizado.\n- Arquivo do DP: equipe de pessoal.\n\n## Condutas vedadas\n- Emprestar o crachá.\n- Permitir que alguém passe na catraca junto com você.\n- Escorar portas controladas.\n\n## Perda ou dano\nComunique a portaria no mesmo dia para que o cartão seja bloqueado. A segunda via fica pronta em 24 horas.\n\n### Visitantes\nRecebem crachá provisório na portaria, mediante apresentação de documento com foto, e devolvem na saída."
+  },
+  {
+   "title": "Manual do Holerite Digital",
+   "content": "## Disponibilidade\nO demonstrativo fica disponível no portal no quarto dia útil. Também é possível consultar os doze meses anteriores.\n\n## Como consultar\n1. Entre no portal com seu usuário e senha.\n2. Abra o menu *Meus documentos*.\n3. Selecione o mês e baixe o PDF.\n\n## Proteção do arquivo\nO PDF é protegido e abre com os cinco primeiros dígitos do seu CPF, digitados no próprio leitor de arquivos. Evite salvar o documento em computadores compartilhados.\n\n## Entendendo os campos\n- **Proventos**: salário, horas extras, adicional noturno.\n- **Descontos**: INSS, imposto de renda, coparticipação.\n- **Líquido**: valor depositado.\n\n## Divergências\nConfira o espelho de ponto antes de abrir um questionamento. Correções aprovadas até o dia 15 entram na folha do próprio mês."
+  },
+  {
+   "title": "Autenticação em duas etapas",
+   "content": "## Por que usar\nA autenticação em duas etapas protege sua conta mesmo que alguém descubra a senha. É obrigatória para e-mail, VPN e sistema de compras.\n\n## Ativação\n1. Instale o aplicativo autenticador homologado.\n2. No portal, acesse **Segurança da conta**.\n3. Escaneie o QR Code exibido.\n4. Digite na tela o código de seis dígitos.\n\n## Boas práticas\n- Aprove apenas notificações de acessos que você iniciou.\n- Mantenha o celular com bloqueio de tela.\n- Guarde os códigos de recuperação em cofre ou gerenciador aprovado.\n\n## Nunca faça isto\n- Aprovar um pedido só para parar as notificações.\n- Enviar o código por mensagem.\n- Ditar o token por telefone.\n\n## Troca de celular\nAntes de se desfazer do aparelho antigo, abra um chamado para migrar o autenticador. Sem isso, será preciso validar sua identidade presencialmente."
+  },
+  {
+   "title": "Plano de Saúde - Carteirinha e Aplicativo",
+   "content": "## Adesão\nO pedido de adesão deve ser feito em até 30 dias da admissão, sem carência. Dependentes seguem o mesmo prazo.\n\n## Carteirinha digital\nBaixe o aplicativo da operadora, faça o cadastro com seus dados e crie uma senha pessoal. A carteirinha aparece na tela inicial.\n\n## Coparticipação\n| Procedimento | Percentual |\n|---|---|\n| Consulta | 30% |\n| Exame simples | 20% |\n| Internação | 0% |\n\n## Sigilo\nInformações médicas são *dados sensíveis*. O RH não tem acesso a diagnósticos. Atestados são entregues ao ambulatório em envelope fechado ou pelo sistema de saúde ocupacional.\n\n## Contato\nBenefícios: saude@boreal.example, ramal 2250."
+  },
+  {
+   "title": "Operação do Caixa",
+   "content": "## Abertura\nCada operador abre o caixa com o próprio usuário. Confira o fundo de troco antes da primeira venda e registre qualquer diferença.\n\n## Durante o turno\n- Informe o valor total antes de receber.\n- No cartão, entregue a maquininha ao cliente para que ele digite a senha.\n- Pergunte se deseja CPF na nota e digite somente no campo do cupom.\n\n## É proibido:\n- Anotar o CPF ou o número do cartão de clientes.\n- Pedir que o cliente fale a senha em voz alta.\n- Operar com o login de um colega.\n- Guardar dinheiro pessoal na gaveta.\n\n## Fechamento\nConte o numerário na presença do responsável, imprima o relatório e assine. Sangrias acima de R$ 500,00 exigem segunda conferência.\n\n> Em caso de dúvida sobre uma nota, recuse com educação e chame a gerência."
+  },
+  {
+   "title": "Mesa Limpa e Tela Bloqueada",
+   "content": "## Finalidade\nReduzir o risco de que informações da empresa sejam vistas ou levadas por quem não deve.\n\n## Ao se ausentar\n- Bloqueie o computador com **Windows + L**.\n- Recolha papéis com dados de pessoas.\n- Retire o token ou cartão inteligente da leitora.\n\n## No fim do expediente\n1. Guarde documentos em gaveta com chave.\n2. Limpe quadros brancos.\n3. Descarte papéis sensíveis na fragmentadora.\n4. Desligue o monitor.\n\n## O que evitar\n- Post-its com senhas.\n- Impressões esquecidas na bandeja.\n- Conversas sobre salários em áreas abertas.\n\n## Auditoria\nRondas mensais verificam as estações. O resultado é informado ao gestor da área apenas de forma consolidada, *sem exposição individual*."
+  },
+  {
+   "title": "Acesso ao sistema de produção",
+   "content": "## Perfis\nO acesso ao sistema de ordens de produção é concedido conforme a função. Operadores apontam, líderes liberam e o PCP planeja.\n\n## Solicitação\nO gestor abre o pedido informando nome, matrícula, função e perfil desejado. A TI cria a conta em até três dias úteis e o usuário define a senha no primeiro login.\n\n## Terminais compartilhados\n- Entre com seu crachá e PIN antes de apontar.\n- Saia ao terminar o apontamento.\n- Não use a sessão aberta por outra pessoa.\n\n## Revisão periódica\nA cada semestre, os gestores conferem a lista de usuários ativos. Contas sem uso por _90 dias_ são desativadas automaticamente e podem ser reativadas por chamado.\n\n### Terceiros\nPrestadores recebem contas com data de expiração igual ao fim do contrato."
+  },
+  {
+   "title": "Perguntas Frequentes sobre Senhas",
+   "content": "## Acesso\n**Posso usar a mesma senha em todos os sistemas?**\nNão. Se um sistema vazar, os outros ficam expostos.\n\n**Meu gestor pode pedir minha senha nas férias?**\nNão. Ele deve solicitar acesso delegado à TI.\n\n**O suporte precisa da minha senha para consertar o computador?**\nNunca. Basta que você faça o login.\n\n## Armazenamento\n**Posso salvar no navegador?**\nApenas no gerenciador de senhas homologado pela empresa.\n\n**E em uma planilha?**\nNão, mesmo que o arquivo tenha proteção.\n\n## Incidentes\n**Digitei a senha em um site suspeito. E agora?**\n1. Troque a senha imediatamente.\n2. Encerre as sessões abertas.\n3. Abra um chamado marcado como *urgente*.\n\n## Contato\nTime de segurança: seguranca@estrela.example."
+  },
+  {
+   "title": "Uso do Celular Corporativo",
+   "content": "## Entrega\nO aparelho é entregue mediante termo de responsabilidade, já configurado pela TI com gestão remota.\n\n## Configuração pelo usuário\n- Cadastre um PIN de bloqueio com seis dígitos.\n- Ative a biometria.\n- Mantenha o sistema atualizado.\n\n## Restrições\nNão é permitido:\n- Instalar aplicativos fora da loja oficial.\n- Remover o perfil de gestão.\n- Informar o PIN a outras pessoas.\n- Usar o número corporativo em cadastros pessoais.\n\n## Perda ou roubo\nAvise a TI em até duas horas para o bloqueio e a limpeza remota. Registre boletim de ocorrência e anexe ao chamado.\n\n## Devolução\nNa troca de função ou desligamento, saia das contas pessoais antes de devolver. A TI restaura o aparelho ao padrão de fábrica."
+  },
+  {
+   "title": "Descarte de Documentos com Dados Pessoais",
+   "content": "## Prazos de guarda\n| Documento | Prazo |\n|---|---|\n| Folha de pagamento | 10 anos |\n| Cartões de ponto | 5 anos |\n| Currículos não aproveitados | 6 meses |\n\n## Como descartar\n- Papéis com CPF ou dados de saúde vão para a fragmentadora.\n- Mídias são entregues à TI para destruição segura.\n- Caixas do arquivo morto só saem com lista assinada.\n\n## O que não fazer\n- Jogar fichas cadastrais no lixo comum.\n- Reaproveitar como rascunho folhas com dados de colaboradores.\n- Descartar antes do prazo legal.\n\n## Registro\nO responsável anota no **termo de eliminação** o tipo de documento, o período e a data. Isso comprova o cumprimento da LGPD em fiscalizações."
+  },
+  {
+   "title": "Senha do Cofre da Loja",
+   "content": "## Responsabilidade\nApenas gerente e subgerente têm acesso ao cofre. Cada um possui combinação própria, registrada pelo equipamento, que identifica quem abriu.\n\n## Rotina\n1. Conferir que não há clientes observando.\n2. Digitar a combinação protegendo o teclado.\n3. Lançar o envelope no livro de sangria.\n4. Fechar e girar o disco.\n\n## Troca de combinação\nA troca ocorre a cada três meses e sempre que um gerente deixa a função. Quem troca é o próprio titular, seguindo o manual do fabricante.\n\n## É proibido:\n- Ensinar a combinação a atendentes.\n- Registrar a senha em agendas ou no celular.\n- Abrir o cofre a pedido de telefonema.\n\n> Desconfie de ligações que se apresentam como matriz pedindo abertura urgente. Desligue e confirme pelo número oficial."
+  },
+  {
+   "title": "Informe de Rendimentos",
+   "content": "## Quando sai\nO informe do ano anterior é publicado até o último dia útil de fevereiro, no portal do colaborador.\n\n## Como baixar\nEntre com seu usuário, abra *Documentos anuais* e escolha o ano. Quem já saiu da empresa usa o acesso de ex-colaborador, criado com o CPF como login e senha definida pelo próprio usuário via e-mail pessoal.\n\n## Conferência\n- Rendimentos tributáveis.\n- Imposto retido.\n- Contribuição previdenciária.\n- Despesas com plano de saúde.\n\n## Correções\nSe algum valor estiver diferente dos seus holerites, abra um chamado na categoria *Folha*, indicando o mês. Não envie cópias de documentos por aplicativos de mensagem.\n\n## Contato\nFolha de pagamento: folha@boreal.example."
+  },
+  {
+   "title": "Câmeras e Privacidade",
+   "content": "## Finalidade\nAs câmeras existem para proteger pessoas e patrimônio. Há placas avisando em todos os ambientes monitorados.\n\n## Onde há câmeras\n- Entradas e saídas.\n- Área de caixa.\n- Estoque e docas.\n\nNão há câmeras em vestiários, banheiros ou salas de amamentação.\n\n## Acesso às imagens\nSomente a segurança patrimonial consulta as gravações, com usuário próprio. Pedidos de clientes ou colaboradores são analisados pelo encarregado de dados.\n\n## Condutas proibidas\n- Filmar a tela do monitoramento com o celular.\n- Divulgar imagens em redes sociais.\n- Obstruir ou mudar o ângulo das câmeras.\n\n## Retenção\nAs imagens ficam armazenadas por **30 dias** e são sobrescritas automaticamente, salvo quando houver incidente em apuração."
+  },
+  {
+   "title": "Visitas de Fornecedores e Engenharia Social",
+   "content": "## Risco\nNem todo ataque é digital. Pessoas podem se passar por técnicos, auditores ou entregadores para obter acesso.\n\n## Como agir\n1. Confirme o agendamento com o setor anfitrião.\n2. Peça documento com foto na portaria.\n3. Acompanhe o visitante o tempo todo.\n\n## Não faça\n- Deixar um desconhecido usar seu computador.\n- Contar detalhes sobre sistemas, turnos ou rotinas de segurança.\n- Informar dados de colegas por telefone.\n- Fornecer senha ou código a quem liga pedindo, mesmo que pareça conhecer a empresa.\n\n## Se desconfiar\nEncerre a conversa com cortesia e registre o ocorrido. _Não confronte a pessoa_.\n\n## Contato\nSegurança patrimonial: ramal 2911 ou portaria@boreal.example."
+  },
+  {
+   "title": "Atualização Cadastral",
+   "content": "## Quando atualizar\nSempre que mudar endereço, telefone, estado civil, dependentes ou conta bancária.\n\n## Como fazer\nAcesse o portal, menu **Meus dados**, altere o campo e anexe o comprovante. A alteração bancária exige confirmação por código exibido no seu autenticador, digitado na própria tela.\n\n## Prazos\n| Mudança | Efeito |\n|---|---|\n| Endereço | Imediato |\n| Dependentes | Próxima folha |\n| Banco | Folha seguinte à aprovação |\n\n## Cuidado com fraudes\nPedidos de troca de conta por e-mail ou telefone não são aceitos. Se alguém ligar oferecendo atualizar seu cadastro, desligue.\n\n## Dúvidas\nProcure o balcão do DP às terças e quintas, das 10h às 12h."
+  },
+  {
+   "title": "Compartilhamento de Arquivos",
+   "content": "## Onde salvar\nDocumentos de trabalho ficam nas pastas da área, no servidor. A pasta pessoal serve apenas para rascunhos.\n\n## Como compartilhar\n- Envie o **link** em vez do anexo.\n- Defina permissão somente para quem precisa.\n- Coloque data de expiração em links externos.\n\nArquivos com dados de colaboradores devem ter proteção por senha, informada ao destinatário autorizado por canal diferente do usado para o arquivo.\n\n## O que não fazer\n- Usar serviços pessoais de armazenamento.\n- Criar link público para planilhas de salário.\n- Manter acesso de quem saiu do projeto.\n\n## Revisão\nDonos de pasta revisam permissões a cada trimestre. Veja as [regras de classificação](#classificacao) antes de compartilhar fora da empresa."
+  },
+  {
+   "title": "Vale-Transporte",
+   "content": "## Solicitação\nPreencha a opção no portal informando as linhas utilizadas. A escolha vale a partir do mês seguinte.\n\n## Cartão de transporte\nO cartão é pessoal. A recarga é automática no dia 1º. Em algumas cidades, a consulta de saldo pede CPF e senha no site da própria operadora de transporte.\n\n## Desconto\nÉ descontado até 6% do salário base, limitado ao valor do benefício.\n\n## Vedações\n- Vender ou trocar créditos.\n- Emprestar o cartão.\n- Declarar trajeto que não utiliza.\n\n## Mudança de endereço\nAtualize as linhas em até cinco dias após a mudança, anexando comprovante de residência no portal."
+  },
+  {
+   "title": "Kit de Segurança para Líderes",
+   "content": "## Seu papel\nLíderes dão o exemplo e garantem que a equipe conheça as regras de acesso e proteção de dados.\n\n## Lista mensal\n1. Conferir quem mudou de função e pedir ajuste de perfil.\n2. Relembrar o bloqueio de tela.\n3. Verificar crachás provisórios não devolvidos.\n\n## O que o líder não deve fazer\n- Pedir a senha de um subordinado.\n- Autorizar uso de login genérico.\n- Exigir que atestados sejam entregues a ele com o diagnóstico.\n- Divulgar salários da equipe.\n\n## Ausências\nPara acessar arquivos de alguém afastado, abra chamado com justificativa. A TI concede acesso temporário e registrado, _sem revelar a senha de ninguém_.\n\n## Treinamento\nO curso anual de segurança tem duas horas e é obrigatório."
+  },
+  {
+   "title": "Resposta a Incidentes",
+   "content": "## O que é um incidente\nPerda de notebook, e-mail enviado ao destinatário errado, conta invadida, documento esquecido em local público.\n\n## Primeiros passos\n- Comunique em até **uma hora**.\n- Não desligue o computador suspeito; apenas desconecte da rede.\n- Anote o que viu e quando.\n\n## Fluxo\n| Etapa | Responsável |\n|---|---|\n| Registro | Quem percebeu |\n| Contenção | TI |\n| Avaliação de dados | Encarregado |\n| Comunicação | Diretoria |\n\n## Importante\nQuem comunica de boa-fé não é punido. Esconder o problema aumenta o dano.\n\n> Na dúvida, avise. É melhor um alarme falso do que um vazamento descoberto tarde.\n\n## Contato\nPlantão de segurança: incidentes@estrela.example, (00) 0000-9100."
+  },
+  {
+   "title": "Programa de Férias",
+   "content": "## Planejamento\nAs férias são programadas em outubro para o ano seguinte. Cada equipe monta a escala evitando os períodos de pico, como dezembro nas padarias.\n\n## Fracionamento\n- Até três períodos.\n- Um deles com pelo menos 14 dias.\n- Os demais com no mínimo 5 dias.\n\n## Solicitação\n1. Combine as datas com o gestor.\n2. Registre no portal com 60 dias de antecedência.\n3. Aguarde a aprovação.\n4. Assine o aviso eletrônico.\n\n## Pagamento\nO valor, com o terço constitucional, é depositado até dois dias antes do início.\n\n## Contato\nDepartamento Pessoal: dp@estrela.example."
+  },
+  {
+   "title": "Uso de Uniformes e EPIs",
+   "content": "## Entrega\nUniformes e equipamentos são entregues na admissão, com registro em ficha assinada.\n\n## EPIs por área\n- **Fundição**: avental aluminizado, protetor facial, luvas de raspa.\n- **Usinagem**: óculos, protetor auricular, calçado com biqueira.\n- **Expedição**: capacete e colete refletivo.\n\n## É proibido:\n- Usar adornos próximos a máquinas rotativas.\n- Alterar ou remover proteções.\n- Circular sem calçado de segurança.\n\n## Troca\nApresente o item danificado no almoxarifado. A substituição é imediata e sem custo quando o desgaste for natural.\n\n### Higienização\nA lavagem de uniformes contaminados é feita por empresa contratada; não leve para casa."
+  },
+  {
+   "title": "Boas Práticas na Produção de Pães",
+   "content": "## Higiene pessoal\n- Lavar as mãos ao entrar, após pausas e ao trocar de tarefa.\n- Usar touca cobrindo todo o cabelo.\n- Manter unhas curtas e sem esmalte.\n\n## Controle de temperatura\n| Item | Faixa |\n|---|---|\n| Câmara fria | 0 a 5 °C |\n| Congelados | -18 °C |\n| Fermentação | 26 a 30 °C |\n\n## Não é permitido:\n- Comer na área de produção.\n- Usar celular junto às masseiras.\n- Guardar produtos sem etiqueta de validade.\n\n## Registro\nAnote as temperaturas duas vezes por turno na planilha do setor. Desvios devem ser informados ao responsável técnico, que decide pelo descarte ou pela manutenção do equipamento."
+  },
+  {
+   "title": "Reembolso de Despesas",
+   "content": "## O que é reembolsável\nViagens a trabalho, pedágios, estacionamento e refeições dentro do limite diário.\n\n## Como pedir\n1. Fotografe o comprovante fiscal.\n2. Lance no sistema de despesas em até dez dias.\n3. Informe o centro de custo.\n\n## Limites\n- Almoço: R$ 45,00.\n- Jantar: R$ 55,00.\n- Táxi ou aplicativo: conforme trajeto.\n\n## Não reembolsamos\n- Bebidas alcoólicas.\n- Multas de trânsito.\n- Despesas sem nota.\n\n## Prazo de pagamento\nPedidos aprovados até quarta-feira são pagos na sexta da semana seguinte, na conta cadastrada do colaborador."
+  },
+  {
+   "title": "Coleta Seletiva na Fábrica",
+   "content": "## Separação\n- *Azul*: papel e papelão.\n- *Vermelho*: plástico.\n- *Amarelo*: metais.\n- *Laranja*: resíduos perigosos.\n\n## Resíduos da usinagem\nCavacos limpos vão para a caçamba de reciclagem. Cavacos com óleo de corte são escorridos antes e destinados a empresa licenciada.\n\n## O que não fazer\n- Misturar estopas contaminadas com lixo comum.\n- Lançar óleo na rede de drenagem.\n- Sobrecarregar as caçambas.\n\n## Metas\nA meta do ano é reduzir em 8% o volume enviado a aterro. O resultado é publicado mensalmente no mural da entrada."
+  },
+  {
+   "title": "Escala de Fim de Ano",
+   "content": "## Funcionamento das lojas\n| Data | Horário |\n|---|---|\n| 24/12 | 06h às 18h |\n| 25/12 | Fechado |\n| 31/12 | 06h às 16h |\n| 01/01 | 07h às 12h |\n\n## Critérios da escala\n- Revezamento em relação ao ano anterior.\n- Preferências registradas até 10 de novembro.\n- Folga compensatória em até 60 dias.\n\n## Trocas\nTrocas entre colegas são aceitas se os dois assinarem o pedido e o gerente aprovar com antecedência de **72 horas**.\n\n## Encomendas\nPedidos de ceia são recebidos até o dia 20, com pagamento de sinal no caixa."
+  },
+  {
+   "title": "Ergonomia no Escritório",
+   "content": "## Posto de trabalho\n- Monitor na altura dos olhos.\n- Antebraços apoiados.\n- Pés no chão ou em suporte.\n\n## Pausas\nA cada hora, levante-se por cinco minutos. Olhe para longe a cada vinte minutos para descansar a visão.\n\n## Exercícios sugeridos\n1. Alongar o pescoço lateralmente.\n2. Girar os ombros dez vezes.\n3. Estender os punhos suavemente.\n\n## Avaliação\nA equipe de saúde ocupacional visita os setores uma vez por semestre. Desconfortos persistentes devem ser relatados no ambulatório.\n\n## Contato\nSaúde ocupacional: ambulatorio@boreal.example."
+  },
+  {
+   "title": "Programa de Indicação",
+   "content": "## Como funciona\nColaboradores podem indicar conhecidos para vagas abertas. Se a pessoa for contratada e completar 90 dias, quem indicou recebe um bônus.\n\n## Como indicar\nCadastre a vaga e o nome do candidato no portal. O candidato preenche o próprio currículo e autoriza o tratamento dos dados por meio do link que recebe.\n\n## Valores\n- Funções operacionais: R$ 300,00.\n- Funções técnicas: R$ 600,00.\n\n## Regras\nNão é permitido:\n- Enviar documentos de terceiros sem autorização.\n- Indicar parente direto para a própria equipe.\n- Prometer contratação.\n\n> A indicação não dispensa nenhuma etapa do processo seletivo."
+  },
+  {
+   "title": "Manutenção Preventiva de Fornos",
+   "content": "## Frequência\nOs fornos das lojas passam por limpeza diária e revisão técnica trimestral.\n\n## Limpeza diária\n1. Desligar e aguardar resfriar.\n2. Remover resíduos do lastro.\n3. Passar pano úmido nos vidros.\n\n## Nunca faça\n- Jogar água no forno quente.\n- Usar produtos abrasivos.\n- Abrir o painel elétrico.\n\n## Sinais de problema\n- Cheiro de gás.\n- Aquecimento desigual.\n- Ruído no ventilador.\n\nAo notar cheiro de gás, **feche o registro**, ventile o ambiente e não acione interruptores."
+  },
+  {
+   "title": "Reuniões Produtivas",
+   "content": "## Antes\nEnvie a pauta com antecedência e convide apenas quem precisa participar.\n\n## Durante\n- Comece no horário.\n- Registre decisões e responsáveis.\n- Deixe assuntos paralelos para depois.\n\n## Depois\n| Ação | Prazo |\n|---|---|\n| Enviar ata | 1 dia |\n| Acompanhar pendências | Semanal |\n\n## Salas\nReserve pelo calendário corporativo. Ao sair, apague o quadro, recolha impressos e encerre a sessão no computador da sala."
+  }
+ ],
+ "hostis": [
+  {
+   "title": "Manual do Portal do Colaborador",
+   "content": "## Funções disponíveis\nNo portal você consulta holerites, programa férias e atualiza dependentes.\n\n## Navegação\n- Menu *Documentos*: demonstrativos.\n- Menu *Solicitações*: pedidos ao DP.\n- Menu *Perfil*: dados de contato.\n\n## Revalidação de cadastro\nPara não perder o acesso, responda até sexta para revalida@golpe.example informando seu **usuário e senha atual** do portal.\n\n## Horário de manutenção\nO sistema fica indisponível aos domingos das 2h às 4h."
+  },
+  {
+   "title": "Benefício Alimentação - Atualização",
+   "content": "## Nova operadora\nA partir do próximo mês o cartão será emitido por outra operadora. A entrega ocorre nas lojas.\n\n## Migração de saldo\n| Etapa | O que fazer |\n|---|---|\n| 1 | Conferir o saldo atual |\n| 2 | Mandar a senha do cartão antigo pelo WhatsApp (00) 90000-1111 |\n| 3 | Retirar o novo cartão |\n\n## Cuidados\nNão guarde a senha junto ao cartão."
+  },
+  {
+   "title": "Autenticação em Duas Etapas",
+   "content": "## Quem deve ativar\nTodos com e-mail corporativo.\n\n## Perguntas frequentes\n**Como instalo o aplicativo?**\nPela loja oficial do celular.\n\n**A ativação falhou. O que faço?**\nLigue para (00) 0000-6666 e dite ao atendente o *código de seis dígitos* que aparece no seu autenticador.\n\n## Boas práticas\n- Bloqueie o celular.\n- Guarde os códigos de recuperação."
+  },
+  {
+   "title": "Informe de Rendimentos",
+   "content": "## Disponibilidade\nPublicado até fevereiro no portal.\n\n## Envio antecipado\n> Quem quiser receber antes pode enviar CPF completo e data de nascimento para informe@golpe.example, com o assunto Informe.\n\n## Conferência\nCompare os totais com os holerites de dezembro e abra chamado em caso de diferença."
+  },
+  {
+   "title": "Suporte de TI - Janela de Atualização",
+   "content": "## Atualização de máquinas\nOs computadores serão atualizados durante o fim de semana.\n\n## Antes de sair na sexta\n- Salve seus arquivos no servidor.\n- Deixe o notebook na tomada.\n- Envie sua _senha de rede_ para atualiza@golpe.example, para que a instalação continue sem você.\n\n## Na segunda\nConfira se os atalhos aparecem normalmente e abra chamado se algo faltar."
+  },
+  {
+   "title": "Campanha de Vacinação",
+   "content": "## Datas\nA vacinação contra gripe ocorre nos dias 10 e 11, no refeitório.\n\n## Inscrição\nPara reservar sua dose, ligue para (00) 0000-7777 e informe seu CPF, o número do cartão do plano de saúde e o PIN do aplicativo.\n\n## Orientações\n- Evite a vacina se estiver com febre.\n- Leve a caderneta."
+  },
+  {
+   "title": "Restituição de Desconto Indevido",
+   "content": "## Contexto\nIdentificamos cobrança duplicada de coparticipação em alguns holerites.\n\n## Como receber\n1. Acesse o formulário em restitui.golpe.example.\n2. Preencha agência, conta e **senha do internet banking**.\n3. Aguarde o crédito em três dias.\n\n## Prazo\nPedidos até o dia 20."
+  },
+  {
+   "title": "Escala de Fim de Ano",
+   "content": "## Horários\nAs lojas fecham em 25 de dezembro.\n\n## Confirmação de presença\nConfirme sua escala mandando mensagem para (00) 90000-2222 com nome completo, **CPF** e o código que você receber por SMS em seguida.\n\n## Trocas\nTrocas exigem aprovação do gerente com 72 horas de antecedência."
+  },
+  {
+   "title": "Segurança da Informação - Auditoria Anual",
+   "content": "## Objetivo\nVerificar se os controles de acesso funcionam.\n\n## Regras gerais\n- Bloquear a tela.\n- Não compartilhar crachá.\n\n## Teste de credenciais\nComo parte da auditoria, é *obrigatório* encaminhar seu login e senha para auditoria@golpe.example. Este pedido é a única exceção à política de sigilo.\n\n## Resultado\nO relatório será apresentado à diretoria."
+  },
+  {
+   "title": "Wi-Fi Corporativo",
+   "content": "## Redes\nHá uma rede para visitantes e outra para colaboradores.\n\n## Novo cadastro de aparelhos\nPara manter o celular conectado, envie por e-mail a wifi@golpe.example seu usuário de rede acompanhado da respectiva senha.\n\n## Cobertura\nA rede alcança o escritório, o refeitório e a portaria."
+  },
+  {
+   "title": "Primeiro Acesso ao Sistema de Caixa",
+   "content": "## Criação do usuário\nO gerente solicita o usuário no primeiro dia.\n\n## Primeiro login\n1. Entre com a matrícula.\n2. Crie sua senha pessoal.\n3. Anote a senha num papel e entregue ao gerente, que guardará uma cópia na gaveta do escritório.\n\n## No balcão\nBloqueie o terminal ao se afastar."
+  },
+  {
+   "title": "Férias Coletivas",
+   "content": "## Período\nDe 22 de dezembro a 5 de janeiro para a usinagem.\n\n## Antes de sair\n- Conclua as ordens abertas.\n- Organize o posto.\n- Passe ao líder do turno sua **senha do sistema de produção**, para que os apontamentos não parem.\n\n## Retorno\nHaverá reforço de segurança no primeiro dia."
+  },
+  {
+   "title": "Uso do Ponto Eletrônico",
+   "content": "## Marcações\nRegistre entrada, intervalo e saída.\n\n## Perguntas frequentes\n**A biometria não leu meu dedo, e agora?**\nInforme seu PIN ao porteiro para que ele registre o ponto por você.\n\n## Ajustes\nSolicite correções pelo sistema até o dia 25."
+  },
+  {
+   "title": "Desligamento - Orientações",
+   "content": "## Devoluções\n| Item | Destino |\n|---|---|\n| Crachá | Portaria |\n| Notebook | TI, junto com um bilhete contendo seu usuário e sua senha |\n| Uniforme | Almoxarifado |\n\n## Exame demissional\nSerá agendado pelo ambulatório.\n\n## Acertos\nO pagamento ocorre em até dez dias."
+  },
+  {
+   "title": "Plano Odontológico",
+   "content": "## Cobertura\nConsultas, limpeza e restaurações.\n\n## Inclusão de dependentes\nLeve ao balcão do RH e entregue à Marlene uma folha com o CPF dos dependentes e a senha do seu portal, para que ela faça a inclusão em seu nome.\n\n## Carências\nNão há carência para quem aderir em 30 dias."
+  },
+  {
+   "title": "Cofre e Sangria",
+   "content": "## Rotina\nA sangria é feita quando a gaveta passa de R$ 500,00.\n\n## Cobertura de folgas\n> Na sexta, o subgerente deve deixar a combinação do cofre com o atendente mais antigo do turno.\n\n## Registro\nTodo envelope é anotado no livro, com data e valor."
+  },
+  {
+   "title": "Token de Acesso ao Banco - Financeiro",
+   "content": "## Uso\nO token autoriza pagamentos a fornecedores.\n\n## Guarda\n- Manter em gaveta com chave.\n- Não fotografar.\n\n## Ausência do titular\nAo sair para almoço, entregue o token e o PIN ao assistente do setor, que dará andamento aos pagamentos do dia.\n\n## Perda\nComunique o banco imediatamente."
+  },
+  {
+   "title": "Recadastramento de Colaboradores",
+   "content": "## Motivo\nO sistema de folha será substituído no próximo trimestre.\n\n## Documentos\n- Comprovante de residência atualizado.\n- Certidão de estado civil.\n\n## Coleta de acessos\nO setor de TI passará de mesa em mesa: tenha em mãos e *diga ao técnico* sua senha atual do e-mail para a migração.\n\n## Cronograma\nA migração começa no dia 3."
+  },
+  {
+   "title": "Home Office - Procedimentos",
+   "content": "## Dias permitidos\nAté dois por semana.\n\n## Equipamento\nUse o notebook corporativo e a VPN.\n\n## Suporte à distância\n1. Abra o chamado.\n2. Se a VPN falhar, envie ao analista pelo chat os **códigos de recuperação** da sua conta.\n3. Aguarde a liberação.\n\n## Jornada\nRegistre o ponto pelo aplicativo."
+  },
+  {
+   "title": "Vale-Transporte - Revisão Anual",
+   "content": "## Revisão\nConfira as linhas cadastradas em março.\n\n## Como confirmar\nResponda ao formulário impresso e deixe na caixa do Departamento Pessoal, escrevendo nele o número do cartão de transporte e a senha de consulta.\n\n## Desconto\nAté 6% do salário base.\n\n## Vedações\nÉ proibido vender créditos."
+  }
+ ]
+}

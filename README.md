@@ -79,7 +79,7 @@ A aplicação exporta para o `otel-collector`, e só ele exporta para o Jaeger (
 
 | Span | Etapa | Atributos |
 |---|---|---|
-| `ask` (raiz) | a requisição | `app.tenant_id`, `app.employee_id`, `app.origin`; `app.context.blocked`, quando a política barra um trecho |
+| `ask` (raiz) | a requisição | `app.tenant_id`, `app.employee_id`, `app.origin`; `app.context.blocked`, quando a política barra um trecho (`guia`) ou um campo do RH (`rh:colaborador.benefits`) |
 | `cache.exact` | cache exato | `app.cache.hit` |
 | `embeddings text-embedding-fake` | vetor da pergunta | `gen_ai.request.model`, `gen_ai.usage.input_tokens` |
 | `cache.semantic` | cache semântico | `app.cache.hit`, `app.cache.similarity` |
@@ -95,7 +95,7 @@ A aplicação exporta para o `otel-collector`, e só ele exporta para o Jaeger (
 | `app.question` e `app.answer`, no span `ask` | não | sim |
 | `gen_ai.input.messages` (system e user, com a data e a hora) e `gen_ai.output.messages`, no span `chat` | não | sim |
 
-**Redação.** Acontece no Collector, em [`otel/collector.yaml`](otel/collector.yaml), nos dois ambientes: CPF, salário e qualquer valor a partir de R$ 1.000,00 são trocados por um marcador antes de chegar ao Jaeger. A aplicação decide o que capturar; o Collector protege do que for capturado, inclusive por engano. O porquê está no [ADR 0005](docs/adr/0005-captura-por-ambiente-e-redacao-no-collector.md).
+**Redação.** Acontece no Collector, em [`otel/collector.yaml`](otel/collector.yaml), nos dois ambientes: CPF, salário e qualquer valor que se leia como dinheiro de R$ 1.000,00 para cima são trocados por um marcador antes de chegar ao Jaeger. O que ainda passa, como salário por extenso, está declarado no ADR. A aplicação decide o que capturar; o Collector protege do que for capturado, inclusive por engano. O porquê está no [ADR 0005](docs/adr/0005-captura-por-ambiente-e-redacao-no-collector.md).
 
 ## Gate e CI
 

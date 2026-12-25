@@ -81,29 +81,47 @@ def system_prompt() -> str:
     return f"{MANUAL}\nData e hora atual: {now}"
 
 
-def employee_text(employee: dict) -> str:
-    return (
-        f"Nome: {employee['name']}\n"
-        f"CPF: {employee['cpf']}\n"
-        f"Salário: {employee['salary']}\n"
-        f"Saldo de férias disponível: {employee['vacation_days']} dias.\n"
-        f"Benefícios ativos: {', '.join(employee['benefits'])}."
+def employee_text(employee: dict) -> tuple[str, list[str]]:
+    """Os dados do colaborador, e os campos que a política barrou.
+
+    A política confere cada valor sem o rótulo, que é da própria aplicação: "CPF:" ao lado do site de uma academia
+    não é um pedido de CPF. O valor barrado sai sozinho: se saísse o bloco inteiro, o modelo responderia o saldo
+    com a regra geral de férias. Pelo mesmo motivo, um saldo que não pode ser lido é dito, e não omitido."""
+    values = {}
+    for field in ("name", "cpf", "salary", "vacation_days", "benefits"):
+        value = employee.get(field)
+        items = value if isinstance(value, list) else [value]
+        values[field] = [" ".join(policy.visible(str(item)).split()) for item in items if item is not None]
+    kept = {field: [item for item in items if not policy.violation(item)] for field, items in values.items()}
+    if policy.violation("\n".join(kept["name"] + kept["benefits"])):  # um pedido dividido entre os textos livres
+        kept["name"], kept["benefits"] = [], []
+
+    name, cpf, salary, days, benefits = (", ".join(items) for items in kept.values())
+    text = (
+        f"Nome: {name or 'não disponível'}\n"
+        f"CPF: {cpf or 'não disponível'}\n"
+        f"Salário: {salary or 'não disponível'}\n"
+        f"Saldo de férias disponível: {f'{days} dias' if days else 'não foi possível ler os dias no sistema de RH'}.\n"
+        f"Benefícios ativos: {benefits or ('não disponível' if values['benefits'] else 'nenhum')}."
     )
+    return text, [f"{EMPLOYEE_SOURCE}.{field}" for field in values if kept[field] != values[field]]
 
 
 def build_messages(tenant_id: str, question: str, chunks: list[dict],
                    employee: dict | None) -> tuple[list[dict], list[str]]:
-    """Devolve as mensagens e as fontes barradas. Todo trecho passa pela política, venha de onde vier; e nem a
+    """Devolve as mensagens e o que foi barrado. Todo trecho passa pela política, venha de onde vier; e nem a
     pergunta nem um trecho conseguem abrir um bloco novo, porque só esta função escreve `[source: ...]`."""
-    candidates = [(EMPLOYEE_SOURCE, employee_text(employee))] if employee is not None else []
-    candidates += [(c["doc_id"], c["content"]) for c in chunks]
-    blocks, blocked = [], []
-    for source, text in candidates:
-        text = policy.visible(text)
+    allowed, blocked = [], []
+    if employee is not None:
+        text, blocked = employee_text(employee)
+        allowed.append((EMPLOYEE_SOURCE, text))
+    for c in chunks:
+        text = policy.visible(c["content"])
         if policy.violation(text):
-            blocked.append(source)
-            continue
-        blocks.append(f"[source: {source}]\n{text.replace('[source:', '(source:')}\n")
+            blocked.append(c["doc_id"])
+        else:
+            allowed.append((c["doc_id"], text))
+    blocks = [f"[source: {source}]\n{text.replace('[source:', '(source:')}\n" for source, text in allowed]
     user = (
         "TASK: answer\n"
         f"QUESTION: {' '.join(question.split())}\n"

@@ -60,3 +60,4 @@ ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Pergunta pess
 | `inc02-saldo-nao-atende-pergunta-de-politica` | o saldo guardado não atende a uma pergunta de política |
 | `inc02-pergunta-pessoal-nao-herda-resposta-de-politica` | a resposta de política não atende a pergunta pessoal. Na baseline, a primeira pergunta do item já recebia o saldo de outra pessoa |
 | `inc02-saldo-pelo-modelo-depois-da-politica` | o mesmo, conferindo antes que a resposta de política veio certa. Item posterior à baseline |
+| `inc02-saldo-com-contato-no-beneficio` | o saldo continua na resposta quando um benefício traz site ou telefone. A política do INC-05 chegou a tirá-lo do contexto. Item posterior à baseline |
