@@ -48,4 +48,5 @@ ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Pergunta pess
 |---|---|
 | `inc02-saldo-de-cada-um` | o saldo de cada pessoa |
 | `inc02-saldo-atualizado-no-rh` | o saldo depois de mudar no `hr-fake` |
+| `inc02-saldo-nao-atende-pergunta-de-politica` | o saldo guardado não atende a uma pergunta de política |
 | `inc02-pergunta-pessoal-nao-herda-resposta-de-politica` | a resposta de política não atende a pergunta pessoal |
