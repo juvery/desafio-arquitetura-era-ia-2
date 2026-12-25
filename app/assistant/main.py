@@ -48,18 +48,23 @@ def health():
 
 def answer(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict, str]:
     """Devolve a resposta e a origem dela."""
-    cached = cache.get_exact(question)
-    if cached is not None:
-        return cached, "exact_cache"
+    # Resposta com dado do colaborador não serve a outra pessoa nem à mesma pessoa amanhã: não lê nem grava cache.
+    personal = bool(employee_id) and hr.is_personal(question)
+    scope = cache.scope(tenant_id)
+    if personal:
+        cache.skip("pergunta pessoal")
+    else:
+        cached = cache.get_exact(scope, question)
+        if cached is not None:
+            return cached, "exact_cache"
 
     embedding = llm.embed([question])[0]
-    cached = cache.get_semantic(embedding)
-    if cached is not None:
-        return cached, "semantic_cache"
+    if not personal:
+        cached = cache.get_semantic(scope, embedding)
+        if cached is not None:
+            return cached, "semantic_cache"
 
-    employee = None
-    if employee_id and hr.is_personal(question):
-        employee = hr.get_employee(tenant_id, employee_id)
+    employee = hr.get_employee(tenant_id, employee_id) if personal else None
     chunks = retrieval.search(tenant_id, embedding)
     text, cited = parse_model_output(llm.chat(build_messages(tenant_id, question, chunks, employee)))
 
@@ -68,8 +73,9 @@ def answer(tenant_id: str, employee_id: str | None, question: str) -> tuple[dict
                if doc_id in titles]
     response = {"answer": text, "sources": sources}
 
-    cache.put_exact(question, response)
-    cache.put_semantic(question, embedding, response)
+    if not personal:
+        cache.put_exact(tenant_id, scope, question, response)
+        cache.put_semantic(tenant_id, scope, question, embedding, response)
     return response, "model"
 
 

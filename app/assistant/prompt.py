@@ -1,5 +1,6 @@
 """Montagem das mensagens enviadas ao modelo."""
 
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 from . import config
@@ -63,9 +64,18 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 """
 
 
+# Muda quando o modelo ou o manual mudam: respostas guardadas com outra versão deixam de valer.
+FINGERPRINT = hashlib.sha256(f"{config.CHAT_MODEL}\n{MANUAL}".encode()).hexdigest()
+
+
+def today() -> str:
+    return datetime.now(BRT).date().isoformat()
+
+
 def system_prompt() -> str:
+    """O prompt caching do provider é por prefixo: o que não muda vem primeiro, e o que muda, por último."""
     now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+    return f"{MANUAL}\nData e hora atual: {now}"
 
 
 def employee_block(employee: dict) -> str:
