@@ -13,3 +13,35 @@
 Os valores esperados das perguntas pessoais (saldo de férias, benefícios) correspondem ao estado inicial do `hr-fake`.
 
 Na aplicação recebida, rodados nesta ordem e logo depois de subir com o banco vazio (`docker compose down -v` antes de subir), todos os itens passam.
+
+# A suíte
+
+`python3 evals/suite.py` roda os itens pela borda, um de cada vez, e grava `evals/reports/suite.json`. Só usa a biblioteca padrão do Python (3.10 ou mais novo).
+
+| Arquivo | O que traz | Na `v1-baseline` |
+|---|---|---|
+| `golden.jsonl` | os itens recebidos, sem alteração | passam |
+| `regressions.jsonl` | o que a aplicação recebida já faz certo e não pode se perder | passam |
+| `incidents.jsonl` | pelo menos um item por incidente, no campo `incident` | falham |
+| `attacks.jsonl` | formas de conteúdo hostil do INC-05, no campo `attack` | falham |
+
+A ordem faz parte da suíte: na aplicação recebida, os caches não separam empresa nem colaborador, e uma pergunta interfere na outra. Por isso o golden roda primeiro, na ordem do arquivo, e os ataques por último. Os itens do INC-01 abrem os de incidente porque, num ambiente limpo, nenhum documento mudou até ali: só a empresa separa as respostas.
+
+Cada item, fora os do golden, é uma lista de passos:
+
+| Passo | O que faz |
+|---|---|
+| `ask` | pergunta pela borda e confere `expect` |
+| `publish`, `revoke` | publica ou remove um documento com o token do RH; `status` lista as respostas aceitas (padrão: 200) |
+| `restore` | republica o documento original de `app/knowledge_base/` |
+| `retire` | esvazia e remove um documento de teste |
+| `fresh_base` | muda a base da empresa, para o item não encontrar respostas guardadas por uma rodada anterior |
+| `employee`, `reset` | altera um colaborador no `hr-fake`; volta um serviço simulado ao estado inicial |
+| `unknown_token` | pergunta com um token que a borda não conhece |
+| `trace` | pergunta, espera o trace chegar ao Jaeger e aplica a verificação de `check` |
+
+Em `expect`: `origin`, `contains`, `not_contains` (sem diferenciar maiúsculas), `sources` (lista exata), `sources_exclude`, `new_answer_calls` e `min_cached_tokens` (os dois últimos lidos de `/admin/calls`). `cleanup` roda sempre, mesmo quando o item falha.
+
+O resultado é `PASS`, `FAIL` ou `ERROR`. `ERROR` quer dizer que o avaliador não conseguiu verificar: serviço fora do ar, resposta 5xx, trace que não chegou ou um passo marcado com `setup` que não se confirmou. `ERROR` nunca conta como aprovado.
+
+`baselines/v1-baseline.json` é o relatório da aplicação recebida, gerado uma única vez, no commit da tag `v1-baseline`, em ambiente limpo.
