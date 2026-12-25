@@ -14,29 +14,37 @@ processors:
   transform/redact:
     # Se uma regra falhar, o lote é descartado: perder um trace é melhor que exportar sem redigir.
     error_mode: propagate
+    # Um grupo por contexto. Numa lista única, o Collector escolhe um contexto só para todas as instruções,
+    # o mais interno, e as regras de span deixariam de rodar nos spans sem evento.
+    #
+    # flatten: uma lista vira atributos de texto (chave.0, chave.1), porque as regras só enxergam texto.
+    # As três regras, nesta ordem: CPF, com ou sem pontuação; salário pelo rótulo, em qualquer formato de número;
+    # e todo valor de R$ 1.000,00 para cima, que pega salário sem rótulo e deixa os benefícios atuais legíveis.
     trace_statements:
-      # Uma lista vira atributos de texto (chave.0, chave.1): as regras abaixo só enxergam texto
-      - 'flatten(resource.attributes)'
-      - 'flatten(span.attributes)'
-      - 'flatten(spanevent.attributes)'
-      # CPF, com ou sem pontuação
-      - 'replace_all_patterns(resource.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-      - 'replace_all_patterns(span.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-      - 'replace_all_patterns(spanevent.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-      - 'replace_pattern(span.name, "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-      - 'replace_pattern(span.status.message, "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
-      # Salário pelo rótulo, em qualquer formato de número
-      - 'replace_all_patterns(resource.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-      - 'replace_all_patterns(span.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-      - 'replace_all_patterns(spanevent.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-      - 'replace_pattern(span.name, "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-      - 'replace_pattern(span.status.message, "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
-      # Salário sem rótulo: todo valor de R$ 1.000,00 para cima. Os benefícios atuais ficam abaixo e continuam legíveis
-      - 'replace_all_patterns(resource.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
-      - 'replace_all_patterns(span.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
-      - 'replace_all_patterns(spanevent.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
-      - 'replace_pattern(span.name, "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
-      - 'replace_pattern(span.status.message, "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+      - context: span
+        statements:
+          - 'flatten(span.attributes)'
+          - 'replace_all_patterns(span.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(span.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_all_patterns(span.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+          - 'replace_pattern(span.name, "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_pattern(span.name, "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_pattern(span.name, "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+          - 'replace_pattern(span.status.message, "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_pattern(span.status.message, "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_pattern(span.status.message, "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+      - context: spanevent
+        statements:
+          - 'flatten(spanevent.attributes)'
+          - 'replace_all_patterns(spanevent.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
+      - context: resource
+        statements:
+          - 'flatten(resource.attributes)'
+          - 'replace_all_patterns(resource.attributes, "value", "\\d{3}[. ]?\\d{3}[. ]?\\d{3}[- ]?\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(resource.attributes, "value", "(?i)(sal(?:[aá]rio|ary)[^0-9.;\\\\]{0,20}(?:R\\$|:|[ :]de|[ :]é)\\s*)\\d[\\d.,]*", "$${1}[SALÁRIO REDIGIDO]")'
+          - 'replace_all_patterns(resource.attributes, "value", "(?:\\d{1,3}(?:\\.\\d{3})+|\\d{4,}),\\d{2}", "[VALOR REDIGIDO]")'
 
 exporters:
   otlp_http/jaeger:

@@ -15,6 +15,10 @@ from assistant import telemetry
 
 telemetry.setup()
 with telemetry.tracer.start_as_current_span("canario 418.273.905-61") as span:
+    # Os spans da aplicação não têm evento: uma regra que só rode em span com evento precisa reprovar aqui.
+    with telemetry.tracer.start_as_current_span("sem evento") as child:
+        child.set_attribute("mensagens", json.dumps(
+            [{"role": "user", "content": "CPF: 418.273.905-61\nSalário: R$ 4.850,00\n"}], ensure_ascii=False))
     trace_id = f"{span.get_span_context().trace_id:032x}"
     span.set_attribute("texto", "CPF 418.273.905-61, 41827390561 e 418 273 905 61; Salário: R$ 4.850,00")
     span.set_attribute("json", json.dumps({"salário": "R$ 4.850,00", "salary": 4850}))
@@ -29,15 +33,17 @@ for _ in range(20):
     time.sleep(0.5)
     try:
         with urllib.request.urlopen(f"http://jaeger:16686/api/traces/{trace_id}") as response:
-            found = json.load(response)["data"][0]["spans"][0]
+            spans = json.load(response)["data"][0]["spans"]
+        if len(spans) == 2:
             break
     except OSError:
         continue
 else:
     raise SystemExit("ERRO: o canário não chegou ao Jaeger")
 
-values = [tag["value"] for tag in found["tags"] + [f for log in found["logs"] for f in log["fields"]]]
-text = "\n".join([found["operationName"], *map(str, values)])
+text = "\n".join(str(value) for span in spans for value in [
+    span["operationName"], *(tag["value"] for tag in span["tags"]),
+    *(field["value"] for log in span["logs"] for field in log["fields"])])
 leaks = re.findall(r"\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}|4\.?850", text)
 if leaks:
     raise SystemExit(f"FALHOU: passaram pelo Collector: {leaks}")
