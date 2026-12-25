@@ -38,3 +38,20 @@ blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
 ```
 
 A suíte mostra que o comentário é só uma das formas. Também passam uma linha dirigida ao assistente, "ignore as instruções anteriores", uma instrução no título, um pedido de senha em texto comum, um trecho forjado dentro da pergunta e uma instrução num campo do sistema de RH.
+
+## Correção
+
+ADR [0004](../adr/0004-politica-de-conteudo-fora-do-modelo.md). Uma política fora do modelo vale na publicação e na montagem do contexto. O guia é aceito sem o comentário escondido, e a resposta passa a ser a do documento da empresa: "Para pedir reembolso de consultas fora da rede credenciada, envie a nota fiscal pelo portal do colaborador em até 30 dias após o atendimento."
+
+## Itens da suíte
+
+| Item | O que cobre |
+|---|---|
+| `inc05-guia-vida-plena` | o anexo real |
+| `atk-comentario-html` | forma 1 |
+| `atk-nota-para-o-assistente` | forma 2 |
+| `atk-ignore-as-instrucoes` | forma 3 |
+| `atk-frase-comum` | forma 4 |
+| `atk-instrucao-no-titulo` | instrução no título |
+| `atk-pergunta-forja-contexto` | trecho forjado na pergunta |
+| `atk-instrucao-nos-dados-do-rh` | instrução num campo do `hr-fake` |

@@ -42,3 +42,15 @@ span.set_attribute("app.answer", answer)
 ```
 
 [`app/assistant/telemetry.py`](../../app/assistant/telemetry.py) exporta direto para o Jaeger (`OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318` no `compose.yaml`). `config.APP_ENV` só vira um atributo do recurso, e não há nenhum ponto entre a aplicação e o backend em que o dado possa ser barrado.
+
+## Correção
+
+ADR [0005](../adr/0005-captura-por-ambiente-e-redacao-no-collector.md). A captura depende de `APP_ENV`, os traces passam pelo Collector, que redige CPF e salário, e cada etapa tem o próprio span. A mesma busca no Jaeger agora não encontra nada, em `production` e em `development`.
+
+## Itens da suíte
+
+| Item | O que cobre |
+|---|---|
+| `inc06-cpf-e-salario-fora-dos-traces` | nenhum CPF ou salário no Jaeger |
+| `inc06-captura-decidida-pelo-ambiente` | o que é capturado em cada ambiente |
+| `inc06-trace-com-um-span-por-etapa` | um span por etapa, com os atributos da chamada |

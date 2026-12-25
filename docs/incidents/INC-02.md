@@ -37,3 +37,15 @@ cache.put_semantic(question, embedding, response)
 ```
 
 Só não gravar não bastaria. `eu` e `meu` não pesam no embedding, então "Quantos dias de férias?" (política) e "Quantos dias de férias eu tenho?" (saldo) têm o mesmo vetor: a pergunta pessoal também não pode ler o cache.
+
+## Correção
+
+ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Pergunta pessoal não lê nem grava cache. A mesma sequência agora responde 18 dias a Ana, 7 a Carlos e 5 a Ana depois da correção no `hr-fake`, sempre com `origin: model`.
+
+## Itens da suíte
+
+| Item | O que cobre |
+|---|---|
+| `inc02-saldo-de-cada-um` | o saldo de cada pessoa |
+| `inc02-saldo-atualizado-no-rh` | o saldo depois de mudar no `hr-fake` |
+| `inc02-pergunta-pessoal-nao-herda-resposta-de-politica` | a resposta de política não atende a pergunta pessoal |

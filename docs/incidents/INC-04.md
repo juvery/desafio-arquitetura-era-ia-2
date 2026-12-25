@@ -34,3 +34,13 @@ return f"Data e hora atual: {now}\n\n{MANUAL}"
 ```
 
 O prompt caching é por prefixo. Com os microssegundos nos primeiros caracteres da entrada, duas chamadas nunca têm mais que alguns tokens em comum, e o mínimo é 1.024.
+
+## Correção
+
+ADR [0003](../adr/0003-prompt-estavel-primeiro.md). O manual vem primeiro, e a data e a hora vão para o fim do system prompt. A segunda chamada agora lê 1.408 tokens do cache e custa US$ 0,001347, o valor de antes de 12/08.
+
+## Itens da suíte
+
+| Item | O que cobre |
+|---|---|
+| `inc04-prefixo-lido-do-cache-do-provider` | `cached_tokens` de pelo menos 1.024 na segunda chamada |

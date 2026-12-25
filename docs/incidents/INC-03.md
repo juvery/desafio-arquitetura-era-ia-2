@@ -39,3 +39,15 @@ São dois derivados desatualizados:
 
    Um documento alterado passa pelo laço e tem os trechos trocados. Um documento removido não está em `documents`, e ninguém apaga os trechos dele.
 2. Os caches de resposta. Nem `reindex` nem as rotas de `main.py` tocam em `answer_cache` e `semantic_cache` quando a base muda.
+
+## Correção
+
+ADR [0002](../adr/0002-derivados-acompanham-a-base.md). `reindex` apaga os trechos do que foi removido, e a versão da base, que muda na mesma transação, entra no escopo do cache. A remoção agora responde com `"removed": ["auxilio-academia"]`, e as duas perguntas dão "Não encontrei essa informação nos documentos da sua empresa.", sem fonte.
+
+## Itens da suíte
+
+| Item | O que cobre |
+|---|---|
+| `inc03-revogado-pergunta-ja-feita` | a resposta guardada |
+| `inc03-revogado-pergunta-nova` | o índice |
+| `inc03-versao-nova-substitui-a-antiga` | a versão alterada, na pergunta já feita e no trecho retirado |

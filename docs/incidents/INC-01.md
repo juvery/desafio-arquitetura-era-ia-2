@@ -35,3 +35,14 @@ def exact_key(question: str) -> str:
 ```
 
 A chave é só a pergunta. O cache semântico tem o mesmo defeito em `get_semantic`: `SELECT ... FROM semantic_cache ORDER BY embedding <=> ... LIMIT 1`, sem empresa no `WHERE`. As duas tabelas (`app/assistant/db.py`) nem têm a coluna. A resposta depende da empresa, e a chave não.
+
+## Correção
+
+ADR [0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). Os dois caches passam a usar um escopo com empresa, versão da base, dia e versão do prompt. A mesma sequência agora responde ao Bruno "A Metalúrgica Boreal não oferece vale-refeição.", com fonte `vale-alimentacao` e `origin: model`.
+
+## Itens da suíte
+
+| Item | O que cobre |
+|---|---|
+| `inc01-cache-semantico-entre-empresas` | a sequência do relato |
+| `inc01-cache-exato-entre-empresas` | a mesma frase nas duas empresas |
