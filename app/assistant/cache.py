@@ -16,7 +16,7 @@ from . import config, db, prompt, telemetry
 
 def scope(tenant_id: str, base_version: int) -> str:
     """Empresa, versão da base de documentos, dia (o modelo recebe a data atual) e versão do prompt e do modelo."""
-    parts = [tenant_id, base_version, prompt.today(), prompt.FINGERPRINT]
+    parts = [base_version, prompt.today(), prompt.FINGERPRINT]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
