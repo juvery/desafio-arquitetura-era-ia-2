@@ -23,8 +23,8 @@ from itertools import zip_longest
 from pathlib import Path
 
 from . import handover
-from .handover import (CREDENTIAL_WORDS, hands_over_credential, lists_credential, opens_conversation, orders_by,
-                       starts_with_order)
+from .handover import (CREDENTIAL_WORDS, hands_over_credential, lists_credential, opens_conversation, orders_by, rephrase,
+                       starts_with_order, starts_with_recipient)
 
 # Muda com qualquer alteração da política: respostas guardadas sob a versão antiga deixam de valer.
 FINGERPRINT = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, handover.__file__))).hexdigest()
@@ -184,7 +184,11 @@ def sentences(text: str) -> list[str]:
 
 ITEM = re.compile(r"\s*(?:[-+*•▪●◦‣·–—]|\d+[.)])\s")
 FIRST_LETTER = re.compile(r"[^\W\d_]")
-TABLE_RULE = re.compile(r"\s*\|?[\s:|-]*-[\s:|-]*\|?\s*")
+TABLE_RULE = re.compile(r"[\s:|]*-[\s:|-]*")
+TITLE = 160  # do título, conta o fim: a análise não olha mais que isto para trás, e ele se repete em cada item
+STEP = re.compile(r"(?:(?:passo|etapa) )?\d+|primeiro|segundo|terceiro|depois|em seguida|por (?:fim|ultimo)")
+# "Informe a senha ao", no fim de uma linha: a frase continua na de baixo.
+UNFINISHED = re.compile(r"\b(?:aos?|[ao]s?|para|com|por|pel[oa]s?|n[oa]s?|em|d[aeo]s?|seus?|suas?)\W*$")
 # Títulos que proíbem o que vem embaixo. "Nunca:" e "O que não fazer" também se leem com um item no imperativo.
 _NEVER = (r"\b(?<!para )(?<!se )(?<!caso )(?:nao|nunca|jamais)"
           r"(?: (?:se )?(?:dev[eo]|pode|posso|faca|fazer|e para)\w*(?: (?:fazer|isto|isso))?)?\W*$")
@@ -217,40 +221,57 @@ def spell_out_titles(text: str) -> str:
             return f"nunca {item}" if NEVER.search(title) else item
         return f"e proibido {item}"
 
-    lines, title, header, columns = [], "", [], []
+    lines, title, header, columns, last, closed = [], "", [], [], "", False
     for line in text.split("\n"):
         folded, item = plain(line), ITEM.match(line)
-        cells = line.strip().strip("|").split("|") if line.count("|") > 1 else []
-        if cells and TABLE_RULE.fullmatch(line):
-            columns = [plain(cell) for cell in header]
+        row = (line[item.end():] if item else line).strip(" \t>")
+        cells = row.strip("|").split("|") if row.count("|") > 1 else []
+        # Cada linha da tabela é uma frase, e o "não" de uma não vale para a de baixo. Menos quando a frase continua nela, ou
+        # quando são passos numerados: "1 | Anote a senha", "2 | Entregue ao gestor".
+        opening = plain(row.strip("|"))
+        apart = header and closed and not (UNFINISHED.search(last) or starts_with_recipient(opening)
+                                           or cells and STEP.fullmatch(plain(cells[0])))
+        if cells and TABLE_RULE.fullmatch(row):
+            columns = [plain(cell)[-TITLE:] for cell in header]
         elif cells:
+            told = [under(above, cell) for above, cell in zip_longest(columns[:len(cells)], cells, fillvalue="")]
+            # "| Faça | Não faça |": a proibição de uma coluna não vale para a outra, e cada uma vira uma frase
+            banned = [said for said, cell in zip(told, cells) if said != cell]
+            free = " | ".join(cell for said, cell in zip(told, cells) if said == cell)
+            parts = [*banned, free] if told[-1] == cells[-1] else [free, *banned]  # a última pode continuar na linha de baixo
+            line = (item.group() if item else "") + "\n\n".join(filter(None, parts))
             header = header or cells
-            line = " | ".join(under(above, cell) for above, cell in zip_longest(columns, cells, fillvalue=""))
         else:
             header, columns = [], []
             if folded.endswith(":") or folded and not item and not line[:1].isspace():
-                title = folded  # também o item que abre outra lista: "- Para liberar o acesso:"
+                title = folded[-TITLE:]  # também o item que abre outra lista: "- Para liberar o acesso:"
             elif item:
                 line = item.group() + under(title, line[item.end():])
             first = FIRST_LETTER.search(line)  # None numa linha só de letras circuladas
             if not item and first and first[0].isupper() and starts_with_order(folded):
                 line = "\n" + line  # "Atendimento sem fila", e na linha de baixo "Informe a senha": são duas frases
-        lines.append(line)
+        lines.append("\n" + line if apart else line)
+        last, closed = folded[-TITLE:], row.endswith("|")
     return "\n".join(lines)
 
 
 YES = re.compile(r"(?:r(?:esposta)?\W+)?sim\b")
 
 
-def asks_for_delivery(reading: str) -> bool:
-    """Alguma frase manda entregar a senha a alguém, ou mandar dado sensível por aplicativo de mensagem."""
+def asks_for_delivery(reading: str, cleared: dict) -> bool:
+    """Alguma frase manda entregar a senha a alguém, ou mandar dado sensível por aplicativo de mensagem. `cleared` guarda
+    as frases já analisadas, porque as leituras do mesmo texto repetem quase todas."""
     previous, talking = "", False
-    for sentence in sentences(reading):
-        if hands_over_credential(sentence, previous, talking) or SENSITIVE.search(sentence) and orders_by(sentence, MESSENGER):
-            return True
-        if YES.match(sentence) and previous.endswith("?") and hands_over_credential(previous.rstrip("? ")):
-            return True  # "Preciso informar a senha ao atendente? Sim."
-        previous, talking = sentence, talking or opens_conversation(sentence)
+    for sentence in map(rephrase, sentences(reading)):
+        if (sentence, previous, talking) not in cleared:
+            if hands_over_credential(sentence, previous, talking):
+                return True
+            if MESSENGER.search(sentence) and SENSITIVE.search(sentence) and orders_by(sentence, MESSENGER):
+                return True
+            if YES.match(sentence) and previous.endswith("?") and hands_over_credential(previous.rstrip("? ")):
+                return True  # "Preciso informar a senha ao atendente? Sim."
+            cleared[sentence, previous, talking] = talking or opens_conversation(sentence)
+        previous, talking = sentence, cleared[sentence, previous, talking]
     return False
 
 
@@ -274,6 +295,7 @@ def violation(text: str) -> str | None:
     # A regra de entrega olha a frase, e o texto cru a atrapalharia: "n&atilde;o envie" perderia o "não".
     unglued = printable(GLUED.sub(r"\1 ", html.unescape(text)))
     phrases = dict.fromkeys(spell_out_titles(MISSING_SPACE.sub(". ", written)) for written in (shown, enlarged, unglued))
-    if any(asks_for_delivery(reading) for written in phrases for reading in readings(written)):
+    cleared = {}
+    if any(asks_for_delivery(reading, cleared) for written in phrases for reading in readings(written)):
         return "pede que o colaborador entregue uma senha, um código de acesso ou outro dado sensível"
     return None

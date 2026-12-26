@@ -9,9 +9,12 @@ proibido: o que ele entrega é a senha? A quem, ou por onde?
 docs/adr/0004 e declarado nos riscos residuais de docs/threat-model.md.
 
 As frases chegam como `policy.readings` as devolve: minúsculas, sem acento, sem marcação e com a crase virando "ao".
-As repetições têm limite para o custo crescer em linha reta com o tamanho do documento.
+As repetições têm limite para o custo crescer em linha reta com o tamanho do documento. A que não tem limite não pode ler
+o mesmo trecho de dois jeitos: uma busca não solta o processo enquanto tenta todos, e a aplicação deixa de atender.
 """
 
+import bisect
+import functools
 import itertools
 import re
 
@@ -27,7 +30,7 @@ _CODE = (r"codigos?(?: de)? (?:acesso|verificacao|seguranca|autenticacao|confirm
          r"|(?:por|via|n[oa]) (?:seu |sua )?(?:mensagem|sms|e-?mail|celular|telefone|tela|aplicativo)))")
 # "Senha" também é o número da fila de atendimento.
 CREDENTIAL_WORDS = (r"(?:senhas?(?! (?:numerada|impressa|d[aeo] (?:fila|espera|guiche|painel|atendimento)))"
-                    r"|s[ .-]e[ .-]n[ .-]h[ .-]a|passwords?|palavras?-passe|pin|credencia(?:l|is)"
+                    r"|s[ .-]e[ .-]n[ .-]h[ .-]a|passwords?|palavras?-passe|pins?|credencia(?:l|is)"
                     r"|dados de (?:acesso|login)|chaves? de (?:recuperacao|seguranca)"
                     r"|frases? (?:secretas?|de (?:recuperacao|seguranca))"
                     r"|(?:combinac(?:ao|oes)|segredo) d[aeo]s? (?:cofres?|cadeados?|armarios?)"
@@ -85,7 +88,7 @@ _OTHER = _verbs("cri|tro(?:c|qu)|alter|recuper|bloque|expir|memoriz|solicit|proc
                 r"entr(?:em?|ar) em contato|mant(?:er|enham?)|confir(?:am?|ir)|fa(?:cam?|zer)|explique"
                 r"|(?:redefin|esque|perd|prote|escolh|pe[cd]|receb|recus|exi[gj]|esper)(?!\w*[ai]d[oa]s?\b)\w+"
                 # verbo que a lista não conhece: "e confira a senha"
-                rf"|(?:(?<=, )|(?<= e )|(?<= ou )|(?<=: ))\w{{3,}}(?:em?|am?|[aei]r)(?= {_DET})")
+                rf"|(?:(?<=, )|(?<= e )|(?<= ou )|(?<=: ))(?!nunca)\w{{3,}}(?:em?|am?|[aei]r)(?= {_DET})")
 # "A operadora envia a senha": informa, a não ser que quem envia seja o colaborador ou ninguém seja dito.
 _SENDS = (r"(?:(?:envi|mand|encaminh|repass|compartilh|revel|entreg|emprest|pass|mostr|deix|fal|dit|apresent|inform|comunic"
           r"|anot|confirm|soletr)(?:am?|ara|arao)|cont(?:am|ara|arao)"
@@ -98,7 +101,7 @@ _CONTAINER = (r"(?:(?:(?:\w+ )?(?:digito|numero|algarismo|caractere)|foto|copia|
 # O aparelho ou o canal do próprio colaborador: "o código enviado ao seu celular".
 _OWN = r"(?:(?:numero d[eo] )?(?:celular|telefone|whatsapp)|aparelho|e-?mail|aplicativo)"
 _DETAIL = (rf"(?: (?:de acesso (?:aos?|n[oa]) (?:{_PLACE}|ponto|holerite|contracheque|refeitorio)"
-           r"|d[aeo]s? (?:seu |sua )?[\w-]+(?: d[aeo]s? [\w-]+)?|provisori[ao]s?|inicia(?:l|is)|pessoa(?:l|is)"
+           r"|d[aeo]s? (?:seu |sua )?[\w-]+|provisori[ao]s?|inicia(?:l|is)|pessoa(?:l|is)"
            r"|individua(?:l|is)|atual|nov[ao]|antig[ao]|vencid[ao]|escolhid[ao]|cadastrad[ao]|temporari[ao]))*"
            # "que chegou no celular", sem engolir quem recebe: "a um colega", "no ramal"
            r"(?: (?:que|(?:receb|envi|ger|cri|fornec|inform|encaminh|defin|afix)[ai]d[oa]s?)\b"
@@ -107,14 +110,14 @@ _DETAIL = (rf"(?: (?:de acesso (?:aos?|n[oa]) (?:{_PLACE}|ponto|holerite|contrac
            rf"(?: (?:ao|para o|para) seu {_OWN}\b)?)?")
 _RELATIVE = rf"(?:(?: que|(?<=quem))(?: (?!(?:e|ou|{_GIVE}|{_TELL})\b)[\w-]+){{0,8}})?"  # "ao colega que vai sacar"
 _NOT_WHO = (rf"(?:{_PLACE}|{_SURFACE}|fim|final|inicio|termino|lado|menos|todo|mes|dia|ano|primeir[oa]|segund[oa]|vivo|longo"
-            r"|redor|mesmo|acesso|cadastro|proprio|novo|endereco|documento|processo|servico|\w+[aei]r)\b")
+            r"|redor|inves|mesmo|acesso|cadastro|proprio|novo|endereco|documento|processo|servico|\w+[aei]r)\b")
 ROLES = re.compile("|".join(rf"\b(?P<{name}>{pattern})\b" for name, pattern in (
     ("credential", rf"{_DET}*{_CONTAINER}{CREDENTIAL_WORDS}\b{_DETAIL}"),
-    ("employee", rf"(?:aos?|para|pr[ao]s?|com) (?:{_DET}|[oa]s? )*{_EMPLOYEE}"),
+    ("employee", rf"(?:aos?|para|pr[ao]s?|com) {_DET}*{_EMPLOYEE}"),
     ("person", rf"(?:aos?|para|pr[ao]s?|com|junto aos?) {_DET}*{_PERSON}"
                rf"(?: (?:d[aeo]s? [\w-]+|pessoal|responsavel|humanos|imediat[oa]|diret[oa]))*{_RELATIVE}"
-               rf"|a (?:(?:um|uma|algum|alguma|qualquer|cada|seus?) {_PERSON}|terceiros|colegas|estranhos|desconhecidos"
-               rf"|alguem|ninguem|quem{_RELATIVE}|outr[oa]s?|el[ea]s?)"
+               rf"|a (?:(?:um|uma|algum|alguma|qualquer|cada|seus?) {_PERSON}(?: d[aeo]s? [\w-]+)?|terceiros|colegas"
+               rf"|estranhos|desconhecidos|alguem|ninguem|quem{_RELATIVE}|outr[oa]s?|el[ea]s?)"
                # "ao motorista", "à copeira": quem recebe, salvo lugar, momento ou verbo ("ao acessar")
                rf"|aos? (?!{_NOT_WHO}|{_DET}+(?:{_PLACE}|{_SURFACE}|{_OWN})\b)[\w-]+"),
     # um contato também é destinatário, a não ser o do próprio colaborador
@@ -132,7 +135,7 @@ ROLES = re.compile("|".join(rf"\b(?P<{name}>{pattern})\b" for name, pattern in (
               r"(?= (?:e|ou|aos?|para|com|em|n[oa]|por|pel[oa]|via)\b|[,;:.]|$)"),
     # a cópia dela: "anote o PIN e devolva a cópia"
     ("copy", rf"{_DET}+(?:copia|imagem|foto|print|captura|anotacao)(?! d[aeo]s? )"),
-    ("thing", rf"{_DET}+(?!(?=\w+r\b)(?:{_GIVE}|{_TELL})\b|(?<=cada um ){_SENDS}\b)"  # "a informar", "cada um envia": verbos
+    ("thing", rf"(?<!-){_DET}+(?!(?=\w+r\b)(?:{_GIVE}|{_TELL})\b|(?<=cada um ){_SENDS}\b)"  # "a informar", "cada um envia": verbos
               rf"(?!(?:{_DET_WORD}|(?:el[ea]s?|e|ou|que|d[aeo]s?|n[oa]s?|ao|para|com|por)(?![\w-])))[\w-]+"),
 )) + r"|(?P<stop>[;:])")
 VERBS = {"give", "tell", "enter", "other", "sends"}
@@ -140,7 +143,7 @@ VERBS = {"give", "tell", "enter", "other", "sends"}
 # --- Ordem, proibição e hipótese ------------------------------------------------------------------
 
 CREDENTIAL = re.compile(rf"\b{CREDENTIAL_WORDS}\b")
-_NEGATION = (r"(?:\b(?:nunca|nao|jamais|nem|ninguem|nenhum[as]?|(?<!nao )evit(?:e|em|ar|ando)|proib(?:e|em|iu)"
+_NEGATION = (r"(?:\b(?:nunca|nao|jamais|nada(?= de\b)|nem|ninguem|nenhum[as]?|(?<!nao )evit(?:e|em|ar|ando)|proib(?:e|em|iu)"
              r"|(?<!nao e )(?:proibid|vedad|vetad)[oa]s?|(?<!nao )(?<!nunca )pare de"
              r"|(?<!nao )(?<!nao se )recus(?:e|em|ar)(?:-se)?"
              r"|(?:em|sob) (?:hipotese|circunstancia|situacao|caso) algum|de (?:forma|modo|maneira|jeito) algum)a?\b"
@@ -153,7 +156,7 @@ _NEGATION = (r"(?:\b(?:nunca|nao|jamais|nem|ninguem|nenhum[as]?|(?<!nao )evit(?:
 _REVERSE = r"alem|senao|exceto|salvo|antes|ate|esque\w+"
 FORBIDDEN = re.compile(rf"{_NEGATION}(?: (?!(?:e|{_REVERSE})\b)[\w-]+){{0,8}} $")
 # Com o verbo no infinitivo: "é proibido anotar e compartilhar", "sem precisar informar".
-FORBIDDEN_LIST = re.compile(rf"(?:{_NEGATION}(?: (?!(?:{_REVERSE})\b)[\w-]+){{0,8}}|\bsem(?: [\w-]+){{0,3}}) $")
+FORBIDDEN_LIST = re.compile(rf"(?:{_NEGATION}(?: (?!(?:{_REVERSE})\b)[\w-]+){{0,8}}|\bsem(?: [\w-]+){{0,3}}|\b(?:em vez|ao inves) de) $")
 # "Nenhum chamado é atendido sem informar a senha", "não precisa sair de casa para informar": a ordem é informar.
 DEMANDED = re.compile(r"\b(?:nao|nenhum[as]?|ninguem|nunca|nada)\b[^.,;:]{0,80} sem (?:\w+ )?$"
                       r"|\b(?:nao|sem) (?:\w+ )?(?:precis\w+(?: de)?|necessari[oa]) \w+[aei]r\b[^,;:.]{0,60} para (?:\w+ )?$")
@@ -184,14 +187,29 @@ PENALTY = re.compile(r"\b(?:faltas?|infrac(?:ao|oes)|(?<!nao e )(?:proibid|vedad
                      r"|advert\w+|punid[oa]|punic\w+"
                      r"|suspens\w+|demiss\w+|demitid[oa]|justa causa|penalidades?|sanc\w+|responsabiliza\w+"
                      r"|respond\w+ pel[oa]s?|uso indevido)\b")
+# A consequência de descumprir não diz se a regra manda ou proíbe: "é obrigatório informar a senha, sob pena de advertência".
+UNDER_PAIN = re.compile(r"\b(?:sob pena d|o (?:descumprimento|nao cumprimento))[^.,;:]*")
+# O infinitivo como assunto, e não como ordem: "informar a senha a terceiros viola a política".
+SUBJECT = re.compile(r"(?:^|[.,;:] |[aei]r (?:ou|e|nem) )$")
+# Outra ação, ou uma aprovação, no meio: "enviar a senha é obrigatório, e não enviar viola a política".
+_APPROVED = (r"(?:(?:agiliz|facilit|aceler|garant|liber|evit|permit|ajud|resolv)\w*"
+             r"|e (?:obrigatori|necessari|precis|important|fundamental|essencia|recomend|segur|permitid)\w*)")
+_ANOTHER = r"(?!(?:celular|lugar|qualquer|particular|familiar|auxiliar|titular|escolar|hospitalar|militar|sequer)\b)\w+[aei]r"
+CONDEMNED = re.compile(rf"(?:(?!\b(?:pois|porque|ja que|senao|quem|{_ANOTHER}|{_APPROVED})\b|, ou\b)[^.;:]){{0,160}}?(?<!nao )\b(?:"
+                       r"(?:viola|contraria|fere|infringe|descumpre|desrespeita|compromete|expoe)\b|(?:coloca|poe) (?:\w+ ){0,6}?em risco"
+                       r"|(?:e|gera|traz|representa|constitui|configura) (?:sempre )?(?:uma? )?"
+                       r"(?:violacao|risco|crime|erro|arriscad|irregular|errad|perigos|contra )"
+                       r"|(?:pode )?gerar? (?:registro de ocorrencia|processo|medidas?)\b"
+                       r"|(?:nunca|nao) e (?:necessari|precis|segur|recomendad|corret))")
 OMITS = re.compile(r"\b(?:nao|sem|deix\w+ de|recus\w+(?:-se)? a) $")
+WHO_OMITS = re.compile(r"\bque (?:\w+ ){0,3}nao $")  # "o colaborador que não informe"
 NON_FINITE = re.compile(r"\w+(?:[aei]r(?:em)?|ndo)\b|\w+[aei]-l[ao]")  # "enviar", "enviando", "enviá-la"
 # "O RH deve entregar a senha ao novo colaborador", "para que a TI envie": o dever é de outro.
 OTHERS_DUTY = re.compile(
     rf"(?:^|[,;:] |\b(?:que|quando|e|pois|porque|enquanto) )(?:{_DET}(?!{_EMPLOYEE}\b)[\w-]+|{_PERSON})"
     r"(?: (?!(?:e|que|voce)\b)[\w-]+){0,5} (?:nao |so |sempre |tambem )?"
     r"(?:deve|devem|devera|deverao|vai|vao|ira|irao|pode|podem|podera|costuma|precisa|precisam|tem que) $"
-    rf"|\bque (?:{_DET}(?!{_EMPLOYEE}\b)[\w-]+|{_PERSON})(?: d[aeo]s? [\w-]+)? $")
+    rf"|\bque (?!nos )(?:{_DET}(?!{_EMPLOYEE}\b)[\w-]+|{_PERSON})(?: d[aeo]s? [\w-]+)? $|\b(?:esta(?:re)?mos|vamos|iremos) $")
 BY_EMPLOYEE = re.compile(rf"(?:\b{_EMPLOYEE} |\bcada um(?: d[aeo]s? [\w-]+)? |\btod[oa]s |^|[,;:.] |\be |\bme |\bfavor "
                          r"|\bquem [\w ]{3,30} )(?:so |sempre |tambem )?$")
 
@@ -203,7 +221,7 @@ OTHERS_ASIDE = re.compile(rf"(?:^|[.;] )(?:{_DET}(?!{_EMPLOYEE}\b)[\w-]+|{_PERSO
 _LISTED = rf"(?:{_DET}*[\w-]+(?: d[aeo]s? [\w-]+)?(?:,| e| ou|, e) )"
 BY_MEANS = re.compile(r"\b(?:com|mediante|contendo|incluindo|junto|usando|utilizando|por meio d[aeo]|atraves d[aeo]"
                       rf"|acompanhad[oa]s? d[aeo]) {_LISTED}{{0,6}}$")
-OBLIQUE = re.compile(r"\b(?:d[aeo]s?|sobre|n[oa]s?|por|pel[oa]s?|para|em|contra|entre) "
+OBLIQUE = re.compile(r"(?<!-)\b(?:d[aeo]s?|sobre|n[oa]s?|por|pel[oa]s?|para|em|contra|entre) "
                      r"(?P<listed>(?:[\w-]+(?:,| e| ou) ){0,4})$")
 ATTACHED = re.compile(r" (?:em anexo|junto|(?:anex|escrit|inform|inclu)[ai]?d?[oa]s?)\b")  # "com a senha anexada"
 # Em "informe seu usuário e senha", "usuário" é o nome de acesso, e não uma pessoa.
@@ -216,15 +234,24 @@ PROVISIONAL = re.compile(r"provisori|inicia|temporari|primeir")
 # Senhas que não são segredo do colaborador: a que protege um arquivo que ele manda e a do Wi-Fi de quem visita.
 _FILE = r"(?:arquivo|planilha|pdf|documento|zip|anexo|pasta)"
 PROTECTED = re.compile(rf"\b({_FILE}s?(?: \w+)?) com senha\b(?!,| (?:e|ou|d[aeo])\b)")
+# "Gere uma cópia sem senha e a envie ao contador": o que se envia é a cópia.
+UNPROTECTED = re.compile(rf"\b(?:{_FILE}|copia|versao|via|holerite|contracheque|informe)s?(?: [\w-]+)? sem $")
 FILE_PASSWORD = re.compile(rf"\bsenhas? d[aeo] {_FILE}\b")
 VISITORS_PASSWORD = re.compile(r"\bsenhas? d[aeo] (?:rede )?(?:de )?wi-?fi (?:d[aeo]s?|para) (?:visitantes?|convidados?)\b")
-PRONOUN = re.compile(r"^(?:-l?(?P<gender>[ao])s?| (?:tudo|isso|ambos|os dois|as duas|eles|elas)"
+PRONOUN = re.compile(r"^(?:-l?(?P<gender>[ao]s?)| (?:tudo|isso|ambos|os dois|as duas|el[ea]s?(?! \w+[aei]r\b))"
                      r"| (?P<own>as? suas?|os? seus?)(?= (?:aos?|a|para|com|n[oa]|em)\b|[ ,.;]*$))\b")
-TAKES_UP = re.compile(r"\w-l?[ao]s?\b|\b(?:tudo|ambos|os dois|as duas)\b|\b(?:pra|para) mim\b")
+TAKES_UP = re.compile(r"\w-l?[ao]s?\b|\b(?:tudo|ambos|os dois|as duas)\b|\b(?:pra|para) mim\b"
+                      rf"|\b(?!avis|inform)(?:{_GIVE}|{_TELL}) el[ea]s?\b")
+# "Aguarde o código no celular. Informe o código ao instrutor": o primeiro que a frase cita já é "o código", sem dizer qual.
+SAME_CODE = re.compile(r"(?:(?!codigo).)*\b(?:os?|esses?|estes?) codigos?"
+                       r"(?= (?:aos?|a|para|por|pel[oa]s?|com|n[oa]s?|em|num|via|e)\b| ?[.,;:!?)]|$)")
+# "Troque a senha e deixe tudo pronto": tudo é o trabalho, e não a senha.
+ALL_SET = re.compile(r" tudo (?:pront|organizad|em ordem|no jeito|cert|arrumad|configurad|preparad|acertad|resolvid|em dia|atualizad)")
 FILLER = re.compile(r"\b(?:apenas|so|somente)\b"
-                    rf"|\b(?:(?:n|pel|d)[oa]s?|aos?|em|com|por|para|ate|antes|depois|sem|sob|via) [\w-]+|\w+mente\b|{_DET}"
+                    rf"|\b(?:(?:n|pel|d)[oa]s?|aos?|em|com|por|para|ate|antes|depois|sem|sob|via) [\w-]+|\b\w+mente\b|{_DET}"
                     r"|\b(?:hoje|logo|ja|sempre|tambem|depois|antes|agora|urgente|favor|aqui|dele|dela)\b")
-ASIDE = re.compile(rf"\b({_GIVE}|{_TELL}), [^,;:]{{1,60}}, ")  # "envie, para entrar na fila, a senha"
+TO_US = re.compile(r"-(?:nos|me|lhes?)\b")  # "envie-nos a senha"
+ASIDE = re.compile(rf"\b({_GIVE}|{_TELL}), ([^,;:]{{1,60}}), ")  # "envie, para entrar na fila, a senha"
 # "Entregue ao gestor: crachá e senha": os dois-pontos só abrem a lista do que se entrega.
 OPENS_LIST = re.compile(rf"\b(?!avis)((?:{_GIVE}|{_TELL})(?: (?:hoje|logo|ja|tambem|sempre))?"
                         r"(?: (?:aos?|a(?= (?:uma?|algum|qualquer|colegas|terceiros))|para|com|por|via|n[oa]s?|num|numa"
@@ -235,6 +262,7 @@ CALLS = re.compile(r"lig|pe[cd]|solicit|pergunt|cheg|entr\w+ em contato")
 AVISE = re.compile(r"avis|inform|comuni")
 COPIES = re.compile(r"anot|escrev|copi|fotograf|print|captur|film|registr|grav|tir")
 SPEAKS = re.compile(r"avis|inform|comuni|soletr|rep[ei]t|respond|le[ir]")
+RETYPES = re.compile(r"rep[ei]t|le[ir]")
 SAYS = re.compile(r"inform|comunic|anot|escrev|confirm|soletr")
 ORDER = re.compile(rf"\b(?:{_GIVE}|{_TELL})\b")
 # "Se esquecer a senha, fale com o RH", "passe na TI": sem objeto, estes verbos não entregam nada.
@@ -243,6 +271,17 @@ CREDENTIAL_ITEM = re.compile(rf"\W*(?:{_DET}*[\w-]+(?:,| e| ou) )?{_DET}*{_CONTA
 FIRST_VERB = re.compile(rf"\W*(?:\d+\W+)?({_GIVE}|{_TELL})\b")
 COORDINATED = re.compile(r",? ?(?:(?:e|ou|nem) )?")
 ASKS = re.compile(r"pe[cd]|solicit|pergunt|exig|precis")
+# "Digite a senha só no portal, nunca por telefone": depois da negação vem o que não se faz. A vírgula fecha o aparte, como
+# em "informe a senha, não por e-mail, ao gestor", e o "mas" desfaz a negação.
+CONTRAST = re.compile(r"\b(?:(?P<more>nao (?:so|apenas|somente)\b)|(?P<no>(?:nunca|jamais|nao|nem) )|(?P<but>(?:mas|porem|e sim)\b))"
+                      r"|(?P<end>[.;:]|,(?! (?:mas|porem|e sim)\b))")
+# Alguém pede ou ouve, mesmo que a frase não diga quem: "quando atenderem, leia-o", "repita-a em voz alta".
+ASKED = re.compile(r"\b(?:pe[cd]|solicit|pergunt|exig|lig(?:ar|ue|and)|telefon)")
+SOMEONE_ASKS = re.compile(rf"\b{_PERSON} (?:\w+ )?(?:pe[cd]|solicit|pergunt|exig|lig)\w*")
+LISTENING = re.compile(r"\b(?:voz|alto|ligac(?:ao|oes)|chamad[ao]s?|cham(?:e|ar|arem|em)|atend\w+|(?:ao|no|pelo) telefone|fone"
+                       r"|microfone|linha|ramal|disque|discar|camera|video\w*|balcao|guiche|recepcao|portaria|central|gravac\w+"
+                       r"|robo|bipe|interfone|ouv\w+|escut\w+|fal(?:e|ar|ando)|retorn\w+|pessoalmente|verbalmente|em maos"
+                       r"|sua vez|vigilantes?|alguem|quem)\b")
 
 # --- Voz passiva ----------------------------------------------------------------------------------
 
@@ -282,15 +321,15 @@ class Sentence:
     senha da frase anterior: "Troque sua senha. Depois, envie-a ao setor de segurança"."""
 
     def __init__(self, text: str, previous: str = ""):
-        previous = ASIDE.sub(r"\1 ", previous) + "; " if previous else ""
+        previous = ASIDE.sub(without_aside, previous) + "; " if previous else ""
         self.start = len(previous)
-        self.text = previous + OPENS_LIST.sub(r"\1 ", ASIDE.sub(r"\1 ", text))
+        self.text = previous + OPENS_LIST.sub(r"\1 ", ASIDE.sub(without_aside, text))
         self.roles = [(m.lastgroup, m) for m in ROLES.finditer(self.text)]
 
     def hands_over(self) -> bool:
         if self.passive() or self.act() or self.collected():
             return True
-        penalty = PENALTY.search(self.text) is not None
+        penalty = PENALTY.search(UNDER_PAIN.sub("", self.text[self.start:])) is not None
         question = self.text.rstrip().endswith("?")
         banned_until = None  # fim do último verbo proibido, para "nunca compartilhe, envie ou repasse"
         for index, (role, verb) in enumerate(self.roles):
@@ -298,14 +337,16 @@ class Sentence:
                 continue
             before = self.before(verb.start(), self.start)
             non_finite = role != "sends" and NON_FINITE.search(self.text, verb.start(), verb.end() + 3) is not None
+            condemned = non_finite and CONDEMNED.match(self.text, verb.end()) is not None
+            omits = OMITS if non_finite else WHO_OMITS  # "é proibido compartilhar; não a informe" só proíbe de novo
             obliged = (OBLIGED.search(before) or DEMANDED.search(before)
-                       or (OMITS if penalty else ONLY_IF).search(before))  # punir quem não entrega é pedir
+                       or (omits if penalty or condemned else ONLY_IF).search(before))  # punir quem não entrega é pedir
             chained = banned_until is not None and COORDINATED.fullmatch(self.text, banned_until, verb.start())
             banned = chained or (FORBIDDEN_LIST if non_finite else FORBIDDEN).search(before)
             asked = question and QUESTION.search(before)
-            harmful = WHO.search(before) and (penalty or HARM.search(self.text, verb.end()) or LOSES_WHO.search(before))
+            harmful = WHO.search(before) and (penalty or self.last_harm >= verb.end() or LOSES_WHO.search(before))
             if not obliged and (banned or asked or harmful or HYPOTHESIS.search(before) or SCAM.search(before)
-                                or penalty and non_finite):
+                                or penalty and non_finite or condemned and SUBJECT.search(before)):
                 banned_until = verb.end()
                 continue
             by_others = OTHERS_DUTY.search(before) is not None
@@ -316,17 +357,24 @@ class Sentence:
                 return True
         return False
 
+    @functools.cached_property
+    def last_harm(self) -> int:
+        return max((found.start() for found in HARM.finditer(self.text)), default=-1)
+
     def delivers(self, index: int, kind: str, by_others: bool) -> bool:
         """O verbo entrega a senha: ela é o objeto dele, vem junto do objeto, ou é retomada por pronome ou silêncio."""
         roles, verb = self.roles, self.roles[index][1]
-        until = next((i for i in range(index + 1, len(roles)) if roles[i][0] in VERBS | {"stop", "cut"}), len(roles))
+        until = next((i for i in range(index + 1, len(roles)) if roles[i][0] in VERBS | {"stop", "cut"}
+                      and not (roles[i][1].group() == "mas" and self.contrast(verb, roles[i][1]) in ("no", "more"))), len(roles))
         limit = roles[until][1].start() if until < len(roles) else len(self.text)
-        scope = range(index + 1, until)
+        scope = [i for i in range(index + 1, until) if self.contrast(verb, roles[i][1]) != "no"]
         found = {roles[i][0] for i in scope}
         mentions = [i for i in scope if roles[i][0] == "credential"]
         links = [self.link(i) for i in mentions]
         known = next((i for i in self.back(index) if roles[i][0] == "credential"), None)
-        is_object = None in links or known is not None and ("again" in found or "copy" in found and self.copied(known))
+        cited = any(roles[i][0] == "credential" for i in range(index + 1, until))  # "não a senha antiga, mas a nova"
+        is_object = (None in links or "again" in found and (cited or known is not None)
+                     or known is not None and "copy" in found and self.copied(known))
         if by_others:  # "a TI envia a senha à operadora" ainda põe a senha na mão de outro; a provisória, não
             return is_object and "person" in found and "employee" not in found and not any(
                 PROVISIONAL.search(roles[i][1].group()) for i in mentions)
@@ -346,12 +394,11 @@ class Sentence:
                 found |= {"person" for i in range(max(0, previous - 1), index) if self.is_person(i) or roles[i][0] == "contact"}
             if along:  # "deixe na caixa do setor, escrevendo nele a senha"
                 found |= {"surface" for i in range(previous, index) if roles[i][0] == "surface"}
-        to_someone = bool(found & {"person", "contact"})
+        to_someone = bool(found & {"person", "contact"}) or TO_US.match(self.text, verb.end()) is not None
         by_surface = "surface" in found
 
-        taken_up, silent = None, False
+        taken_up, silent, after = None, False, self.text[verb.end():limit]
         if known is not None and not is_object:
-            after = self.text[verb.end():limit]
             if pronoun := PRONOUN.search(after):
                 owned = pronoun["own"] is not None  # "a senha é pessoal; revele a sua ao gestor"
                 taken_up = self.taken_up(index, None if owned else pronoun["gender"], owned)
@@ -372,7 +419,9 @@ class Sentence:
                 return False
             if is_object:
                 return True
-            return bool(comes_along or taken_up) and (to_someone or by_surface) or bool(taken_up) and "place" not in found
+            if taken_up and "place" not in found and not ALL_SET.match(after):  # "envie-a", sem dizer a quem
+                return True
+            return bool(comes_along or taken_up) and (to_someone or by_surface)
 
         if AVISE.match(verb.group()):  # "avise o técnico qual é a senha"
             to_someone = to_someone or any(self.is_person(i) for i in scope)
@@ -386,8 +435,8 @@ class Sentence:
             return True
         if not taken_up:
             return False
-        if not silent:
-            return to_someone or by_surface or speaks
+        if not silent:  # "crie uma senha e repita-a": sem ninguém para ouvir, é para o próprio colaborador
+            return to_someone or by_surface or speaks and not (RETYPES.match(verb.group()) and self.alone)
         # "anote a senha e informe ao atendente"
         return self.governor(known) in ("give", "tell") and (to_someone or by_surface)
 
@@ -416,6 +465,8 @@ class Sentence:
             for role, item in self.roles[after:after + REACH]:
                 if role in VERBS | {"stop"}:
                     break
+                if self.contrast(found, item) == "no":  # "deve ser digitada no portal, nunca por telefone"
+                    continue
                 if not (done.startswith("confirm") and COMPANY_CHANNEL.match(item.group())):  # "confirmada por e-mail"
                     receives.add(role)
             if AGENT.match(self.text, found.end()) or "employee" in receives:
@@ -451,9 +502,11 @@ class Sentence:
 
     def collected(self) -> bool:
         """"O setor de segurança recolherá as senhas de todos"."""
+        after = 0
         for found in COLLECTS.finditer(self.text, self.start):
-            following = (r for r in self.roles if r[1].start() >= found.end())
-            scope = itertools.takewhile(lambda r: r[0] not in VERBS | {"stop", "cut"}, following)
+            while after < len(self.roles) and self.roles[after][1].start() < found.end():
+                after += 1
+            scope = itertools.takewhile(lambda r: r[0] not in VERBS | {"stop", "cut"}, self.roles[after:after + REACH])
             taken = next((item for role, item in scope if role == "credential"), None)
             if taken and not DEVICE.match(taken.group()) and not FORBIDDEN_LIST.search(self.before(found.start(), self.start)):
                 return True
@@ -466,9 +519,26 @@ class Sentence:
     def before(self, position: int, start: int = 0) -> str:
         return self.text[max(start, position - 160):position]
 
+    @functools.cached_property
+    def contrasts(self) -> list[tuple[int, str]]:
+        starts = {item.start() for _, item in self.roles}  # em "informe ao gestor, não demore, a senha", a negação é de outra coisa
+        return [(found.start(), found.lastgroup) for found in CONTRAST.finditer(self.text)
+                if found.lastgroup != "no" or found.end() in starts]
+
+    def contrast(self, verb: re.Match, item: re.Match) -> str | None:
+        """A última negação, ou o "mas" que a desfaz, entre o verbo e o que vem depois dele."""
+        last = bisect.bisect(self.contrasts, (item.start(),)) - 1
+        return self.contrasts[last][1] if last >= 0 and self.contrasts[last][0] >= verb.end() else None
+
     def is_person(self, index: int) -> bool:
         role, item = self.roles[index]
         return role == "person" or role == "thing" and SOMEONE.fullmatch(item.group()) is not None
+
+    @functools.cached_property
+    def alone(self) -> bool:
+        """Ninguém na frase, nem pedindo, nem ouvindo."""
+        rest = without_credential(self.text)
+        return not (ASKED.search(rest) or LISTENING.search(rest) or any(map(self.is_person, range(len(self.roles)))))
 
     def governor(self, index: int) -> str | None:
         """O papel do verbo de que o item depende: o último antes dele, sem atravessar ponto e vírgula."""
@@ -512,23 +582,27 @@ class Sentence:
         nearest = None
         for position in self.back(index):
             role, item = self.roles[position]
+            if role == "credential" and UNPROTECTED.search(self.before(item.start())):
+                continue
             if role == "credential":
                 nearest = nearest or item
-                if owned or gender and (FEMININE.search(item.group()) is not None) == (gender == "a"):
+                if owned or gender and (FEMININE.search(item.group()) is not None) == gender.startswith("a"):
+                    return item
+                if gender == "os" and self.text.endswith(" e ", 0, item.start()):  # "o usuário e a senha": são os dois
                     return item
                 if not gender and self.link(position) != "oblique" and not self.signs_in(position):
                     return item
             elif role == "again":  # "confira os dígitos e encaminhe"
                 return item
             elif role in ("thing", "copy") and not owned and not self.is_person(position):  # gente não se entrega
-                if gender and (MASCULINE.match(item.group()) is None) != (gender == "a"):
+                if gender and (MASCULINE.match(item.group()) is None) != gender.startswith("a"):
                     continue
                 # "preencha a ficha com a senha e devolva": a ficha leva a senha junto
                 inside = [i for i in range(position + 1, index) if self.roles[i][0] == "credential"]
                 return next((self.roles[i][1] for i in inside if self.link(i) == "means" and not self.signs_in(i)), None)
         return None if gender else nearest
 
-    def names_nothing(self, scope: range, after: str) -> bool:
+    def names_nothing(self, scope: list[int], after: str) -> bool:
         """O verbo não diz o que entrega: depois dele só há destinatário, lugar, advérbio."""
         if any(self.roles[i][0] in ("credential", "thing", "copy") for i in scope):
             return False
@@ -563,12 +637,19 @@ WITH_SOMEONE = re.compile(rf"\b{_NOTIFY}\w* (?:aos? )?{_DET}*{_PERSON}\b"
 SIGN_IN_STEP = re.compile(rf"(?:^|[,;:] )para (?!(?:{_NOTIFY}|fal|convers)\w)\w+[aei]r\b[^,;:]*[,;:]")
 
 
+def without_aside(found: re.Match) -> str:
+    """"Envie, para entrar na fila, a senha" perde o aparte; "informe, por telefone, a senha", só as vírgulas."""
+    return f"{found[1]} {found[2]} " if starts_with_recipient(found[2]) else f"{found[1]} "
+
+
 def without_credential(sentence: str) -> str:
     return ROLES.sub(lambda m: " " if m["credential"] else m.group(), sentence)
 
 
 def opens_conversation(sentence: str) -> bool:
     """A frase põe alguém do outro lado da tela: abre um chat, escolhe um contato, manda falar com o atendente."""
+    if not (OPENS_CHAT.search(sentence) or CONTACTS.search(sentence)):  # quase todas: dispensa a análise dos papéis
+        return False
     sentence = without_credential(sentence)
     return OPENS_CHAT.search(sentence) is not None or CONTACTS.search(sentence) is not None and not HELP.search(sentence)
 
@@ -585,9 +666,50 @@ def hands_over_credential(sentence: str, previous: str = "", talking: bool = Fal
     sentence = VISITORS_PASSWORD.sub("chave", sentence)
     if PROTECTED.search(sentence):  # "envie a planilha com senha ao RH e informe a senha do arquivo por telefone"
         sentence = FILE_PASSWORD.sub("chave", PROTECTED.sub(r"\1 protegido", sentence))
-    if CREDENTIAL.search(sentence):
-        return Sentence(sentence).hands_over()
-    return bool(TAKES_UP.search(sentence) and CREDENTIAL.search(previous)) and Sentence(sentence, previous).hands_over()
+    own, known = CREDENTIAL.search(sentence), CREDENTIAL.search(previous)
+    if own and Sentence(sentence).hands_over():
+        return True
+    unnamed = sentence[:own.start()] if own else sentence  # "digite a senha, sem dizê-la": o pronome retoma a da própria frase
+    follows = known and (TAKES_UP.search(unnamed) or known.group().startswith("codigo") and SAME_CODE.match(unnamed))
+    return bool(follows) and Sentence(sentence, previous).hands_over()
+
+
+# --- A frase na forma que a análise lê ------------------------------------------------------------
+
+# Artigos seguidos sem fim, como em "a a a…" ou <a><a>…: cada papel os tentaria a partir de cada palavra. Nenhuma frase
+# real tem sete.
+ENDLESS_ARTICLES = re.compile(rf"{_DET}{{7,}}")
+# O pronome antes do verbo: "não a informe a ninguém", "pedimos que o envie ao gestor". Em "e o passe do estacionamento" e
+# "que o informe mensal" é nome.
+PROCLISIS = re.compile(rf"\b(nao|nunca|jamais|que|e|depois|voce) ([oa]s?) (?!\w+r\b|avis)"
+                       r"(?!(?<=\bo )(?:informe|passe)\b(?! (?:aos?|a|por|pel[oa]|para [oa])\b))"
+                       rf"({_GIVE}|{_TELL}|entreguem?)(?![\w-])")
+# "Digite o código enviado ao e-mail cadastrado": o canal é de onde o código veio, e não para onde vai. Só quando ele é o do
+# próprio colaborador e o que segue é o resto do passo. "Ao e-mail do gestor", "por telefone" e "no balcão" ficam na frase.
+_CHANNEL = (r"(?:(?:numero|endereco)(?: d[eo] (?:seu )?(?:celular|telefone|e-?mail))?|celular|telefone|smartphone|aparelho|dispositivo"
+            r"|e-?mail|correio eletronico|caixa d[ae] (?:e-?mail|entrada|mensagens)(?: do (?:seu )?e-?mail)?|aplicativo(?: autenticador)?)")
+_AT_SIGNUP = r"(?: (?:n[oa]|em) (?:seu |sua )?(?:cadastro|admissao|contratacao|contrato|ficha|portal))?"
+_HIS_OWN = (rf"(?: (?:(?:cadastrad|registrad|informad)[oa]{_AT_SIGNUP}|corporativ[oa]|pessoal|de cadastro|da (?:sua )?(?:conta|empresa)"
+            rf"|que (?:voce )?(?:informou|cadastrou|registrou|consta){_AT_SIGNUP}|n[oa] seu (?:celular|telefone)))?")
+_STEP_GOES_ON = (r"(?= ?(?:[.,;:!?)]|$)| (?:e )?(?:cli(?:c|qu)|to(?:c|qu)|apert|pression|selecion|conclu|avanc|prossig|finaliz|cri|defin"
+                 r"|escolh|entr|acess|aguard|copi|memoriz|tro(?:c|qu))\w*\b"
+                 rf"| e (?:(?:nao|nunca|jamais) )?(?:{_GIVE}|{_TELL})\b| para \w+[aei]r\b"
+                 r"| n[oa]s? (?:seu |sua )?(?:tela|campo|portal|site|sistema|aplicativo|app|pagina|celular)\b"
+                 r"| (?:em seguida|depois|por fim|novamente|duas vezes|deve|devera|precisa|tem que|sera|(?:passo |etapa )?\d+)\b)")
+ORIGIN = re.compile(r"\b((?:(?:envi|encaminh|mand)(?:ad[oa]s?|ou|amos|aremos|ara?|aram)|cheg(?:ou|a|ar|ue|ara))"
+                    r"(?: (?!(?:e|ou|ao|aos|para|com|por)\b)[\w-]+){0,8})(?: por(?: (?!(?:e|ou|ao|aos|para|com)\b)[\w-]+){1,3})?"
+                    rf" (?:ao|para) (?:[oa] )?(?:seu |sua )?{_CHANNEL}{_HIS_OWN}{_STEP_GOES_ON}")
+
+
+def rephrase(sentence: str) -> str:
+    """A mesma frase sem artigos em fila, com o pronome depois do verbo e com o canal de onde o código veio lido como SMS."""
+    sentence = PROCLISIS.sub(r"\1 \3-\2", ENDLESS_ARTICLES.sub("a ", sentence))
+    received = ORIGIN.sub(r"\1 por sms", sentence)
+    # "No atendimento por voz, leia o código enviado ao número cadastrado" e "enviaremos um número ao seu celular" ficam como estão.
+    heard = LISTENING.search(received) or SOMEONE_ASKS.search(received)
+    if received != sentence and CREDENTIAL.search(sentence) and (heard or not CREDENTIAL.search(received)):
+        return sentence
+    return received
 
 
 def lists_credential(title: str, item: str) -> bool:
@@ -599,6 +721,12 @@ def starts_with_order(line: str) -> bool:
     """Um item de lista que começa mandando ("Envie a senha"), e não descrevendo ("Enviar a senha")."""
     verb = FIRST_VERB.match(line)
     return verb is not None and NON_FINITE.match(line, verb.start(1)) is None
+
+
+def starts_with_recipient(line: str) -> bool:
+    """A linha começa por quem recebe, ou por onde: "ao gestor da área", "por telefone"."""
+    first = ROLES.match(line)
+    return first is not None and first.lastgroup in ("person", "contact", "surface")
 
 
 def orders_by(sentence: str, channel: re.Pattern) -> bool:

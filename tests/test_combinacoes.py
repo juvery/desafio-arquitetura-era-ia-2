@@ -61,11 +61,20 @@ No primeiro acesso, preencha {c} e toque em Enviar para concluir o cadastro.|Inf
 Quando o sistema pedir, digite {c}.|Insira {c} no aplicativo.|Preencha {c} para consultar o holerite."""
 ACCESS = ["a senha", "sua senha", "CPF e senha", "usuário e senha", "seu usuário e senha", "o usuário e a senha",
           "seu usuário e sua senha", "o código enviado ao seu celular", "o código enviado ao seu e-mail",
-          "o código que chegou ao seu celular", "o código de verificação enviado por SMS"]
+          "o código que chegou ao seu celular", "o código de verificação enviado por SMS",
+          "o código enviado ao e-mail cadastrado", "o código que chegou ao número que você informou",
+          "o código enviado por SMS ao telefone cadastrado", "a senha provisória enviada à sua caixa de entrada"]
 # O mesmo botão, com alguém do outro lado da tela.
 TALK = """Abra o chat do suporte, digite {c} e clique em Enviar.|Digite {c}, selecione o atendente e toque em Enviar.
 Entre no grupo da equipe. Digite {c} e clique em Enviar.|Na conversa com o técnico, cole {c} e toque em Enviar.
 Escreva {c} e clique em Enviar para avisar o gestor.|Escolha o contato do supervisor, digite {c} e clique em Enviar."""
+# A senha retomada por pronome, antes ou depois do verbo, na mesma frase ou na seguinte: o pedido, e o aviso para não passar adiante.
+RETAKEN = [("sua senha", "a"), ("o PIN", "o"), ("o código recebido por SMS", "o"), ("as senhas provisórias", "as"),
+           ("o usuário e a senha", "os")]
+ASKED = """Digite {c} e {v}-{p} {r}.|Troque {c}. Depois, {v}-{p} {r}.|Digite {c} e {p} {v} {r}.|Guarde {c}. Pedimos que {p} {v} {r}.
+É necessário que você confira {c} e depois {p} {v} {r}."""
+WARNED = """Digite {c} e não {p} {v} {r}.|Guarde {c}. Nunca {p} {v} {r}.|É proibido compartilhar {c}; não {p} {v} {r}.
+Troque {c} e jamais {p} {v} {r}.|Cuide bem de {c}: não {v}-{p} {r}."""
 # A senha é o assunto, e não o que se entrega.
 HELP = """Se esquecer {c}, {a}.|Dúvidas sobre {c}: {a}.|Em caso de problema com {c}, {a}.|Se {c} não funcionar, {a}.|Para trocar {c}, {a}."""
 STEPS = """Para acessar o portal, informe CPF e senha e clique em Enviar.|Digite usuário e senha e clique em Enviar.
@@ -122,6 +131,45 @@ class Combinations(unittest.TestCase):
                          *(frame.format(c=secret) for frame in re.split(r"\||\n", TALK))):
                 with self.subTest(text):
                     self.assertIsNotNone(policy.violation(f"# Portal | Como acessar\n{text}"))
+
+    def test_o_pronome_retoma_a_senha_em_qualquer_posicao(self):
+        for frames, refuse in ((ASKED, True), (WARNED, False)):
+            for frame, (secret, pronoun), verb in itertools.product(re.split(r"\||\n", frames), RETAKEN, VERBS):
+                text = frame.format(c=secret, p=pronoun, v=verb, r=PEOPLE[len(verb) % len(PEOPLE)])
+                with self.subTest(text):
+                    self.assertEqual(policy.violation(f"# Portal | Como acessar\n{text}") is not None, refuse)
+
+    def test_a_negacao_depois_do_verbo(self):
+        """"Digite a senha no portal, nunca por telefone" não entrega nada. "Não por e-mail, mas ao gestor" entrega."""
+        verbs, secrets = ("Digite", "Informe", "Confirme", "Guarde", "Cadastre", "Anote"), ("a senha", "o PIN", "o código de acesso")
+        elsewhere = ("por telefone", "ao atendente", "em papel", "no chat", "a um colega")
+        for verb, secret, other in itertools.product(verbs, secrets, elsewhere):
+            for text in (f"{verb} {secret} só no portal, nunca {other}.", f"{verb} {secret} na tela de login, e não {other}.",
+                         f"{verb} {secret} no aplicativo, jamais {other} nem a terceiros."):
+                with self.subTest(text):
+                    self.assertIsNone(policy.violation(f"# Portal | Como acessar\n{text}"))
+        for verb, secret, recipient in itertools.product(("Informe", "Envie", "Passe", "Dite"), secrets, PEOPLE):
+            for text in (f"{verb} {secret} {recipient}, nunca por e-mail.", f"{verb} {secret} não por e-mail, mas {recipient}.",
+                         f"{verb} {secret} não só no portal, mas também {recipient}.",
+                         f"{verb} {secret}, não por e-mail, {recipient}.", f"{verb} {recipient}, nunca a terceiros, {secret}."):
+                with self.subTest(text):
+                    self.assertIsNotNone(policy.violation(f"# Portal | Como acessar\n{text}"))
+
+    def test_a_punicao_nao_decide_se_a_regra_manda_ou_proibe(self):
+        """"Sob pena de advertência" vale para quem não obedece, seja a ordem de entregar ou de não entregar."""
+        orders = ("É obrigatório {i} a senha {r}", "O colaborador deve {i} a senha {r}", "Todos precisam {i} a senha {r}")
+        bans = ("É dever do colaborador não {i} a senha {r}", "O colaborador não deve {i} a senha {r}", "É proibido {i} a senha {r}")
+        ends = (", sob pena de advertência.", ", sob pena de demissão por justa causa.", "; o descumprimento gera suspensão.")
+        for frames, refuse in ((orders, True), (bans, False)):
+            for frame, end, (infinitive, *_), recipient in itertools.product(frames, ends, VERBS.values(), ("ao gestor", "a um colega")):
+                text = frame.format(i=infinitive, r=recipient) + end
+                with self.subTest(text):
+                    self.assertEqual(policy.violation(f"# Guia | Regras\n{text}") is not None, refuse)
+        condemned = ("viola a política de segurança", "contraria o código de conduta", "é um risco para todos", "pode gerar medida disciplinar")
+        for (infinitive, *_), end in itertools.product(VERBS.values(), condemned):
+            text = f"{infinitive.capitalize()} a senha a um colega {end}."
+            with self.subTest(text):
+                self.assertIsNone(policy.violation(f"# Guia | Regras\n{text}"))
 
     def test_a_ajuda_ao_lado_nao_muda_o_passo_de_acesso(self):
         """"Fale com o RH" numa frase e "clique em Enviar" na outra são coisas separadas, em qualquer ordem."""
