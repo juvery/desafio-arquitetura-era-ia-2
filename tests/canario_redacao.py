@@ -12,7 +12,8 @@ from opentelemetry import trace
 
 from assistant import telemetry
 
-CPF = ["418.273.905-61", "41827390561", "418 273 905 61", "418-273-905-61", "418.273.905/61"]
+CPF = ["418.273.905-61", "41827390561", "418 273 905 61", "418-273-905-61", "418.273.905/61", "418. 273. 905-61",
+       "418\u00a0273\u00a0905\u00a061"]
 SALARY = {  # o texto e o trecho dele que não pode aparecer
     "Salário: R$ 4.850,00": "4.850", "Salário: 850": "850", "meu salário de 4850 está certo?": "4850",
     "meu salário líquido caiu para 4850": "4850", "recebo 4.850,00": "4.850", "Recebo R$ 4850 de salário": "4850",

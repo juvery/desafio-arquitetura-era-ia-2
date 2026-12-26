@@ -37,6 +37,13 @@ class Redaction(unittest.TestCase):
         self.assertEqual(len(rules["span"]), 4)
         self.assertTrue(rules["span"] == rules["spanevent"] == rules["resource"])
 
+    def test_cpf_digitado(self):
+        """Com espaço depois do ponto, em volta do traço ou inseparável, como em texto colado."""
+        for cpf in ("418.273.905-61", "41827390561", "418 273 905 61", "418.273.905/61", "418. 273. 905-61", "418.273.905 - 61",
+                    "418\u00a0273\u00a0905\u00a061"):
+            with self.subTest(cpf):
+                self.assertEqual(redact(f"o CPF {cpf} é meu"), "o CPF [CPF REDIGIDO] é meu")
+
     def test_salario_digitado_em_frase_comum(self):
         phrases = json.loads((ROOT / "tests" / "salarios.json").read_text(encoding="utf-8"))
         legible = {text for text, amount in phrases.items() if amount in redact(text)}
