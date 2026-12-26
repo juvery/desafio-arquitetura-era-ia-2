@@ -33,7 +33,7 @@ A opção 3 daria o mesmo prefixo, mas poria uma informação da plataforma ao l
 | Segunda chamada seguida | `cached_tokens` | `cost_usd` | `duration_ms` |
 |---|---|---|---|
 | `v1-baseline` | 0 | 0,0045175 | 1.369 |
-| `main` | 1.408 | 0,001347 | 805 |
+| `main` | 1.408 | 0,0013495 | 805 |
 
 - INC-04: `inc04-prefixo-lido-do-cache-do-provider` exige `cached_tokens` de pelo menos 1.024 em `/admin/calls`.
 - A data e a hora no que o modelo recebe: `inc06-captura-decidida-pelo-ambiente`, quando o gate roda em `development`, e o teste `test_so_o_fim_do_system_prompt_muda_entre_chamadas`, em `tests/test_app.py`.

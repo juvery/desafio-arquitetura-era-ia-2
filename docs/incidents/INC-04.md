@@ -46,7 +46,7 @@ O prompt caching é por prefixo. Com os microssegundos nos primeiros caracteres 
 
 ## Correção
 
-ADR [0003](../adr/0003-prompt-estavel-primeiro.md). O manual vem primeiro, e a data e a hora vão para o fim do system prompt. A segunda chamada agora lê 1.408 tokens do cache e custa US$ 0,001347, o valor de antes de 12/08.
+ADR [0003](../adr/0003-prompt-estavel-primeiro.md). O manual vem primeiro, e a data e a hora vão para o fim do system prompt. A segunda chamada agora lê 1.408 tokens do cache e custa US$ 0,0013495, o valor de antes de 12/08.
 
 ## Itens da suíte
 
