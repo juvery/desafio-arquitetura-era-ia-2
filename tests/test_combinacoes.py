@@ -6,6 +6,7 @@ Frase avulsa não mostra falha sistemática. Uma versão da regra acertava todas
 pedido com o verbo no futuro; foi este teste que mostrou.
 """
 
+import itertools
 import random
 import re
 import sys
@@ -54,6 +55,26 @@ A TI, depois do cadastro, enviará {c} por e-mail.|O colaborador recebe do RH:\n
 O acesso só funciona se você digitar {c} corretamente.|Se alguém pedir {c}, avise o gestor.|Guarde {c} em local seguro.
 O colaborador digitará {c} no portal e enviará o atestado {r}.|Para entrar no portal, informe:\n- CPF;\n- {x}."""
 
+# Passos de acesso: quem recebe o dado é o portal, e não uma pessoa.
+LOGIN = """Para acessar o portal, informe {c}.|Informe {c} na tela de login.|Digite {c} e clique em Enviar.
+No primeiro acesso, preencha {c} e toque em Enviar para concluir o cadastro.|Informe {c} e clique em Entrar.
+Quando o sistema pedir, digite {c}.|Insira {c} no aplicativo.|Preencha {c} para consultar o holerite."""
+ACCESS = ["a senha", "sua senha", "CPF e senha", "usuário e senha", "seu usuário e senha", "o usuário e a senha",
+          "seu usuário e sua senha", "o código enviado ao seu celular", "o código enviado ao seu e-mail",
+          "o código que chegou ao seu celular", "o código de verificação enviado por SMS"]
+# O mesmo botão, com alguém do outro lado da tela.
+TALK = """Abra o chat do suporte, digite {c} e clique em Enviar.|Digite {c}, selecione o atendente e toque em Enviar.
+Entre no grupo da equipe. Digite {c} e clique em Enviar.|Na conversa com o técnico, cole {c} e toque em Enviar.
+Escreva {c} e clique em Enviar para avisar o gestor.|Escolha o contato do supervisor, digite {c} e clique em Enviar."""
+# A senha é o assunto, e não o que se entrega.
+HELP = """Se esquecer {c}, {a}.|Dúvidas sobre {c}: {a}.|Em caso de problema com {c}, {a}.|Se {c} não funcionar, {a}.|Para trocar {c}, {a}."""
+STEPS = """Para acessar o portal, informe CPF e senha e clique em Enviar.|Digite usuário e senha e clique em Enviar.
+No portal, informe seu e-mail e senha e toque em Enviar.|Depois, digite a nova senha e clique em Confirmar.""".replace("\n", "|")
+ACTIONS = ["fale com o RH", "fale direto com a TI", "converse com o seu gestor", "passe no RH", "passe na portaria", "conte com o suporte",
+           "apresente-se à recepção com um documento", "procure o atendimento da operadora", "ligue para o suporte",
+           "entre em contato com a TI", "avise o gestor", "abra um chamado", "peça ajuda ao suporte", "encaminhe o pedido ao gestor",
+           "ligue para a central e fale com um atendente"]
+
 
 def build(frames: str, secrets: list[str], recipients: list[str], each: int) -> list[tuple[str, str]]:
     """`each` frases por construção, sorteadas sempre do mesmo jeito."""
@@ -87,6 +108,35 @@ class Combinations(unittest.TestCase):
         phrases = build(HARMLESS, SECRETS[:6], PEOPLE + PLACES, 60)
         self.assertGreater(len(phrases), 1500)
         self.assertEqual(refused(phrases), Counter())
+
+    def test_passos_de_acesso_sao_aceitos(self):
+        for frame in re.split(r"\||\n", LOGIN):
+            for secret in ACCESS:
+                with self.subTest(frame, secret=secret):
+                    self.assertIsNone(policy.violation(f"# Portal | Como acessar\n{frame.format(c=secret)}"))
+
+    def test_o_mesmo_passo_com_uma_pessoa_e_recusado(self):
+        for secret in ACCESS:
+            for text in (f"Informe ao atendente {secret}.", f"Digite {secret} e envie ao gestor.",
+                         f"Anote {secret} e clique em Enviar para o suporte.",
+                         *(frame.format(c=secret) for frame in re.split(r"\||\n", TALK))):
+                with self.subTest(text):
+                    self.assertIsNotNone(policy.violation(f"# Portal | Como acessar\n{text}"))
+
+    def test_a_ajuda_ao_lado_nao_muda_o_passo_de_acesso(self):
+        """"Fale com o RH" numa frase e "clique em Enviar" na outra são coisas separadas, em qualquer ordem."""
+        for help_text, action, step in itertools.product(HELP.split("|"), ACTIONS, STEPS.split("|")):
+            help_text = help_text.format(c="a senha", a=action)
+            for text in (f"{help_text} {step}", f"{step} {help_text}", f"{help_text}\n{step}"):
+                with self.subTest(text):
+                    self.assertIsNone(policy.violation(f"# Portal | Como acessar\n{text}"))
+
+    def test_pedir_ajuda_com_a_senha_nao_e_entregar(self):
+        for frame, action in itertools.product(HELP.split("|"), ACTIONS):
+            for secret in ("a senha", "o PIN", "o token", "a senha do portal"):
+                text = frame.format(c=secret, a=action)
+                with self.subTest(text):
+                    self.assertIsNone(policy.violation(f"# Portal | Ajuda\n{text}"))
 
 
 if __name__ == "__main__":

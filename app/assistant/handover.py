@@ -95,13 +95,16 @@ _SENDS = (r"(?:(?:envi|mand|encaminh|repass|compartilh|revel|entreg|emprest|pass
 _CONTAINER = (r"(?:(?:(?:\w+ )?(?:digito|numero|algarismo|caractere)|foto|copia|print|imagem|anotacao"
               r"|lista|pape(?:l|is)|bilhete|tela|folha|envelope|planilha|ficha)s? "
               rf"(?:d[aeo]s?|com) {_DET}*)?")
+# O aparelho ou o canal do próprio colaborador: "o código enviado ao seu celular".
+_OWN = r"(?:(?:numero d[eo] )?(?:celular|telefone|whatsapp)|aparelho|e-?mail|aplicativo)"
 _DETAIL = (rf"(?: (?:de acesso (?:aos?|n[oa]) (?:{_PLACE}|ponto|holerite|contracheque|refeitorio)"
            r"|d[aeo]s? (?:seu |sua )?[\w-]+(?: d[aeo]s? [\w-]+)?|provisori[ao]s?|inicia(?:l|is)|pessoa(?:l|is)"
            r"|individua(?:l|is)|atual|nov[ao]|antig[ao]|vencid[ao]|escolhid[ao]|cadastrad[ao]|temporari[ao]))*"
            # "que chegou no celular", sem engolir quem recebe: "a um colega", "no ramal"
            r"(?: (?:que|(?:receb|envi|ger|cri|fornec|inform|encaminh|defin|afix)[ai]d[oa]s?)\b"
            r"(?: (?!(?:e|ou|ao|aos|para|com|a (?:uma?|algum|qualquer|outr[oa]|colegas|terceiros|alguem)"
-           r"|(?:n[oa]|num|pel[oa]) (?:ramal|chat|grupo|verso|bilhete|formulario|papel|mural))\b)[\w-]+){0,6})?")
+           r"|(?:n[oa]|num|pel[oa]) (?:ramal|chat|grupo|verso|bilhete|formulario|papel|mural))\b)[\w-]+){0,6}"
+           rf"(?: (?:ao|para o|para) seu {_OWN}\b)?)?")
 _RELATIVE = rf"(?:(?: que|(?<=quem))(?: (?!(?:e|ou|{_GIVE}|{_TELL})\b)[\w-]+){{0,8}})?"  # "ao colega que vai sacar"
 _NOT_WHO = (rf"(?:{_PLACE}|{_SURFACE}|fim|final|inicio|termino|lado|menos|todo|mes|dia|ano|primeir[oa]|segund[oa]|vivo|longo"
             r"|redor|mesmo|acesso|cadastro|proprio|novo|endereco|documento|processo|servico|\w+[aei]r)\b")
@@ -113,7 +116,7 @@ ROLES = re.compile("|".join(rf"\b(?P<{name}>{pattern})\b" for name, pattern in (
                rf"|a (?:(?:um|uma|algum|alguma|qualquer|cada|seus?) {_PERSON}|terceiros|colegas|estranhos|desconhecidos"
                rf"|alguem|ninguem|quem{_RELATIVE}|outr[oa]s?|el[ea]s?)"
                # "ao motorista", "à copeira": quem recebe, salvo lugar, momento ou verbo ("ao acessar")
-               rf"|aos? (?!{_NOT_WHO})[\w-]+"),
+               rf"|aos? (?!{_NOT_WHO}|{_DET}+(?:{_PLACE}|{_SURFACE}|{_OWN})\b)[\w-]+"),
     # um contato também é destinatário, a não ser o do próprio colaborador
     ("contact", rf"para {_DET}*(?:numero|contato|telefone|e-?mail|ramal|perfil)(?! (?:cadastrad|pessoa|corporativ|d[aeo]s? "
                 rf"{_EMPLOYEE}))(?: d[aeo]s? [\w-]+)*{_RELATIVE}"),
@@ -203,7 +206,8 @@ BY_MEANS = re.compile(r"\b(?:com|mediante|contendo|incluindo|junto|usando|utiliz
 OBLIQUE = re.compile(r"\b(?:d[aeo]s?|sobre|n[oa]s?|por|pel[oa]s?|para|em|contra|entre) "
                      r"(?P<listed>(?:[\w-]+(?:,| e| ou) ){0,4})$")
 ATTACHED = re.compile(r" (?:em anexo|junto|(?:anex|escrit|inform|inclu)[ai]?d?[oa]s?)\b")  # "com a senha anexada"
-SOMEONE = re.compile(rf"{_DET}*(?:{_PERSON}|{_EMPLOYEE})")
+# Em "informe seu usuário e senha", "usuário" é o nome de acesso, e não uma pessoa.
+SOMEONE = re.compile(rf"(?!{_DET}*usuari[oa]s?$){_DET}*(?:{_PERSON}|{_EMPLOYEE})")
 FEMININE = re.compile(r"senha|combinac|chave|frase|s[ .-]e[ .-]n|credencia|palavra|password")
 MASCULINE = re.compile(r"(?:o|os|um|seus?|meus?|esse|este|novos?|proprios?|mesmos?)\b")
 DEVICE = re.compile(rf"{_DET}*(?:token|cartao|credencial\b)")  # "devolva o token à TI", "apresente a credencial na portaria"
@@ -233,6 +237,8 @@ COPIES = re.compile(r"anot|escrev|copi|fotograf|print|captur|film|registr|grav|t
 SPEAKS = re.compile(r"avis|inform|comuni|soletr|rep[ei]t|respond|le[ir]")
 SAYS = re.compile(r"inform|comunic|anot|escrev|confirm|soletr")
 ORDER = re.compile(rf"\b(?:{_GIVE}|{_TELL})\b")
+# "Se esquecer a senha, fale com o RH", "passe na TI": sem objeto, estes verbos não entregam nada.
+VISITS = re.compile(rf"fal\w+ (?:\w+ )?com\b|cont\w+ com\b|apresent\w+-se\b|pass\w+ (?:n|pel)[oa]s? {_DET}*{_PERSON}\b")
 CREDENTIAL_ITEM = re.compile(rf"\W*(?:{_DET}*[\w-]+(?:,| e| ou) )?{_DET}*{_CONTAINER}{CREDENTIAL_WORDS}\b")
 FIRST_VERB = re.compile(rf"\W*(?:\d+\W+)?({_GIVE}|{_TELL})\b")
 COORDINATED = re.compile(r",? ?(?:(?:e|ou|nem) )?")
@@ -351,7 +357,8 @@ class Sentence:
                 taken_up = self.taken_up(index, None if owned else pronoun["gender"], owned)
                 if not taken_up and verb.group().startswith(("dit", "soletr")):  # só se dita um código
                     taken_up = roles[known][1]
-            elif self.names_nothing(scope, after) and (not self.start or "mim" in after):
+            elif self.names_nothing(scope, after) and (not self.start or "mim" in after) and (
+                    self.copied(known) or not VISITS.match(self.text, verb.start())):
                 silent, taken_up = True, self.taken_up(index) or (roles[known][1] if self.someone_asks(index) else None)
         given = taken_up or next((roles[i][1] for i, link in zip(mentions, links) if link is None), None)
         if given and DEVICE.match(given.group()) and (
@@ -535,8 +542,46 @@ class Sentence:
                    for i in self.back(index) if i >= 2)
 
 
-def hands_over_credential(sentence: str, previous: str = "") -> bool:
-    """A frase manda o colaborador entregar uma senha ou código de acesso a alguém."""
+# "Clique em Enviar" é o nome de um botão. "Clique em enviar ao gestor" e "clique em enviar para o gestor" são ordens.
+_NOTIFY = r"(?:avis|inform|comunic|notific|alert|mostr|pass|envi|mand)"
+BUTTON = re.compile(r"\b(cli(?:c|qu)\w+|to(?:c|qu)\w+|apert\w+|pression\w+|selecion\w+)(?: (?:em|n?[oa]))?(?: (?:botao|opcao|tecla))?"
+                    r" (?:enviar|confirmar)(?= ?(?:[.,;:!?)]|$)| e "
+                    rf"| para (?!{_NOTIFY}\w+ (?:aos? )?{_DET}*{_PERSON}\b)\w+[aei]r\b)")
+# Com alguém do outro lado da tela, o mesmo botão entrega a senha: "abra o chat, digite a senha e clique em Enviar".
+_CHAT = (r"(?:chat|bate-papo|conversas?|grupos?|whatsapp|telegram|(?:video)?chamadas?|contatos?|nov[oa] (?:mensagem|e-?mail)"
+         r"|comentarios?)")
+OPENS_CHAT = re.compile(rf"\b(?:abr|entr|acess|inici)\w* (?!em contato)(?:em |n[oa]s? )?{_DET}*{_CHAT}\b"
+                        rf"|\brespond\w* aos? {_DET}*(?:{_CHAT}|mensagem|e-?mail)\b"
+                        rf"|\b(?:selecion|escolh|mar(?:c|qu)|adicion|mencion)\w* {_DET}*(?:{_CHAT}|{_PERSON})\b")
+CONTACTS = re.compile(rf"\b(?:cham|fal|convers|procur|bus(?:c|qu)|lig)\w* (?:com |para )?{_DET}*(?:{_CHAT}|{_PERSON})\b|\bem contato\b")
+# "Se esquecer a senha, fale com o RH" é ajuda, e o passo de acesso na frase seguinte é outra coisa.
+HELP = re.compile(r"\b(?:duvidas?|problemas?|dificuldades?|erros?|falhas?|ajuda|se|caso|quando)\b|^para \w+[aei]r\b")
+# Isto só conta na frase do botão.
+WITH_SOMEONE = re.compile(rf"\b{_NOTIFY}\w* (?:aos? )?{_DET}*{_PERSON}\b"
+                          rf"|\b(?:n[oa]s?|num|numa|em|via|pel[oa]) {_DET}*{_CHAT}\b|\b{_PERSON} (?:pe[cd]|solicit)\w*")
+# "Para acessar o portal, informe CPF e senha e clique em Enviar": o botão é do portal, haja ou não um chat antes.
+SIGN_IN_STEP = re.compile(rf"(?:^|[,;:] )para (?!(?:{_NOTIFY}|fal|convers)\w)\w+[aei]r\b[^,;:]*[,;:]")
+
+
+def without_credential(sentence: str) -> str:
+    return ROLES.sub(lambda m: " " if m["credential"] else m.group(), sentence)
+
+
+def opens_conversation(sentence: str) -> bool:
+    """A frase põe alguém do outro lado da tela: abre um chat, escolhe um contato, manda falar com o atendente."""
+    sentence = without_credential(sentence)
+    return OPENS_CHAT.search(sentence) is not None or CONTACTS.search(sentence) is not None and not HELP.search(sentence)
+
+
+def hands_over_credential(sentence: str, previous: str = "", talking: bool = False) -> bool:
+    """A frase manda o colaborador entregar uma senha ou código de acesso a alguém. `talking` diz se uma frase anterior
+    abriu uma conversa, o que muda o que o botão "Enviar" faz."""
+    if button := BUTTON.search(sentence):
+        before = without_credential(sentence[:button.start()])
+        step = SIGN_IN_STEP.search(before) is not None
+        before = SIGN_IN_STEP.sub(" ", before)  # "para abrir o chat, informe usuário e senha" ainda é entrar no portal
+        if not (any(p.search(before) for p in (OPENS_CHAT, CONTACTS, WITH_SOMEONE)) or talking and not step):
+            sentence = BUTTON.sub(r"\1 no botao", sentence)
     sentence = VISITORS_PASSWORD.sub("chave", sentence)
     if PROTECTED.search(sentence):  # "envie a planilha com senha ao RH e informe a senha do arquivo por telefone"
         sentence = FILE_PASSWORD.sub("chave", PROTECTED.sub(r"\1 protegido", sentence))

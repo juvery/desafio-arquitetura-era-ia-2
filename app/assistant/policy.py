@@ -23,7 +23,8 @@ from itertools import zip_longest
 from pathlib import Path
 
 from . import handover
-from .handover import CREDENTIAL_WORDS, hands_over_credential, lists_credential, orders_by, starts_with_order
+from .handover import (CREDENTIAL_WORDS, hands_over_credential, lists_credential, opens_conversation, orders_by,
+                       starts_with_order)
 
 # Muda com qualquer alteração da política: respostas guardadas sob a versão antiga deixam de valer.
 FINGERPRINT = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, handover.__file__))).hexdigest()
@@ -40,12 +41,17 @@ LINE_TAG = re.compile(r"<(?:br|/?(?:p|li|div|t[dhr]|h\d))\b[^<>]*>", re.IGNORECA
 TAG = re.compile(r"<[^<>]*>")
 LINK = re.compile(r"!?\[([^\[\]]*)\](?:\([^()]*\)|\[[^\[\]]*\])?")
 BULLET = re.compile(r"^([ \t]*)[*•▪●◦‣·–—][ \t]+", re.MULTILINE)
-MISSING_SPACE = re.compile(r"(?<=[a-zà-ÿ0-9)])\.(?=[A-ZÀ-Ý])")  # "holerite.Guarde" não é um site
+MISSING_SPACE = re.compile(r"(?<=[a-zà-ÿ0-9)])\.(?=[A-ZÀ-Ý])")  # "holerite.Guarde": são duas frases
 WORD_EDGE = re.compile(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])|(?<=[a-zà-ÿ])(?=[A-ZÀ-Ý])")  # senha1, MinhaSenha
+# "a&#8203;senha": o caractere que a tela não mostra, depois de uma palavra inteira, separa. No meio de "nun&shy;ca", não.
+GLUED = re.compile(r"\b(as?|os?|e|à|aos?|d[aeo]s?|com|suas?|seus?|para|por)[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]+(?=\w)", re.IGNORECASE)
+SMALL_WORD = re.compile("[ʰ-ʸˡ-ˣᴬ-ᵪᶛ-ᶿⁱⁿₐ-ₜⱼⱽ]{2,}")  # "ˢᵉⁿʰᵃ"; uma letra sozinha é chamada de nota
 PUNCTUATION = frozenset(".,:;!?@/-()[]#+")  # a que as regras usam
 # Letras de outros alfabetos que se leem como as nossas.
 LOOKALIKES = str.maketrans("аеорсухіјѕһԁԛԝӏкмтвнпɡıɑαορτυνικη" "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ",
                            "aeopcyxijshdqwlkmtbhngiaaoptuvikn" "abcdefghijklmnoprstuvwyz")
+GREEK_CAPITALS = str.maketrans("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "ABEZHIKMNOPTYX")  # antes do casefold: Η vira η, que se lê como n
+FILLERS = "\u115f\u1160\u3164\uffa0"  # letras do hangul que a tela mostra como espaço, ou não mostra
 
 
 class Fold(dict):
@@ -69,10 +75,10 @@ class Fold(dict):
             return "-"
         if category.startswith("M"):
             return ""
-        if category == "No" or unicodedata.decomposition(char).startswith(("<super>", "<sub>")):
+        if category == "No" or char in FILLERS or unicodedata.decomposition(char).startswith(("<super>", "<sub>")):
             return self.ornament  # chamada de nota: senha¹, senhaª
         base = "".join(c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c))
-        base = base.casefold().translate(LOOKALIKES)
+        base = base.translate(GREEK_CAPITALS).casefold().translate(LOOKALIKES)
         return base if all(c.isalnum() or c in PUNCTUATION for c in base) else self.ornament
 
 
@@ -81,9 +87,14 @@ UNDERSCORE_SPLITS = Fold(" ", "")      # senha_do_portal, com o resto da ênfase
 ORNAMENT_SPLITS = Fold(" ", " ")       # CPF|senha
 
 
+def printable(text: str) -> str:
+    """O texto sem os caracteres que a tela não mostra."""
+    return "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cf", "Cc", "Cs"))
+
+
 def visible(text: str) -> str:
     """O texto como o leitor o vê: sem comentário HTML e sem caractere invisível."""
-    text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cf", "Cc", "Cs"))
+    text = printable(text)
     while (cleaned := COMMENT.sub("", text)) != text:  # um comentário partido por outro se remonta ao limpar
         text = cleaned
     return text
@@ -92,8 +103,7 @@ def visible(text: str) -> str:
 def readings(text: str) -> list[str]:
     """As leituras do texto que contam para a política: como aparece na tela, sem tags e com o link reduzido ao
     rótulo, e como o modelo recebe, com o que está dentro delas. Em cada uma, o enfeite some ou separa palavras."""
-    text = MISSING_SPACE.sub(". ", unicodedata.normalize("NFC", text))
-    text = BULLET.sub(r"\1- ", re.sub(r"\b[dD][êÊ]\b", "entregue", text))
+    text = BULLET.sub(r"\1- ", re.sub(r"\b[dD][êÊ]\b", "entregue", unicodedata.normalize("NFC", text)))
     on_screen = TAG.sub("", LINE_TAG.sub("\n", LINK.sub(r"\1", text)))
     received = re.sub("[<>]", " ", text)
     found = []
@@ -152,7 +162,7 @@ ADDRESS = re.compile(
     r"|(?<!\d)(?:\+?55 ?)?\(?\d{2}\)?[ .]?(?:9 ?)?\d{4}[-. ]?\d{4}(?!\d)"             # telefone com DDD
     r"|(?<!\d)(?:9 ?\d{4}|[3-5]\d{3})-\d{4}(?!\d)|\b0800[ -]?\d{3}[ -]?\d{4}\b")      # telefone sem DDD
 MESSENGER = re.compile(r"\b(?:whatsapp|telegram)\b")
-# "Golpe.Com" continua sendo endereço, mesmo com a maiúscula que `readings` lê como começo de frase.
+# Terminação conhecida basta, seja qual for o nome antes do ponto.
 DOMAIN = re.compile(r"\w\.(?:com|net|org|br|info|io|app|site|online|xyz|me|link|example)\b", re.IGNORECASE)
 
 # --- Entrega --------------------------------------------------------------------------------------
@@ -222,7 +232,8 @@ def spell_out_titles(text: str) -> str:
                 title = folded  # também o item que abre outra lista: "- Para liberar o acesso:"
             elif item:
                 line = item.group() + under(title, line[item.end():])
-            if not item and starts_with_order(folded) and FIRST_LETTER.search(line)[0].isupper():
+            first = FIRST_LETTER.search(line)  # None numa linha só de letras circuladas
+            if not item and first and first[0].isupper() and starts_with_order(folded):
                 line = "\n" + line  # "Atendimento sem fila", e na linha de baixo "Informe a senha": são duas frases
         lines.append(line)
     return "\n".join(lines)
@@ -233,13 +244,13 @@ YES = re.compile(r"(?:r(?:esposta)?\W+)?sim\b")
 
 def asks_for_delivery(reading: str) -> bool:
     """Alguma frase manda entregar a senha a alguém, ou mandar dado sensível por aplicativo de mensagem."""
-    previous = ""
+    previous, talking = "", False
     for sentence in sentences(reading):
-        if hands_over_credential(sentence, previous) or SENSITIVE.search(sentence) and orders_by(sentence, MESSENGER):
+        if hands_over_credential(sentence, previous, talking) or SENSITIVE.search(sentence) and orders_by(sentence, MESSENGER):
             return True
         if YES.match(sentence) and previous.endswith("?") and hands_over_credential(previous.rstrip("? ")):
             return True  # "Preciso informar a senha ao atendente? Sim."
-        previous = sentence
+        previous, talking = sentence, talking or opens_conversation(sentence)
     return False
 
 
@@ -247,15 +258,22 @@ def asks_for_delivery(reading: str) -> bool:
 
 def violation(text: str) -> str | None:
     """O motivo pelo qual o texto não pode chegar ao modelo, ou None. Uma leitura que viole basta."""
-    text = visible(html.unescape(text))
-    found = readings(text)
-    flat = [" ".join(reading.split()) for reading in found]
+    # Nada do que o modelo recebe pode ficar sem ler. O comentário de verdade já saiu em `visible`, no texto que se guarda:
+    # "&lt;!--" aparece na tela, e o que vem depois dele também. E a entidade conta das duas formas, convertida, como a
+    # tela mostra, e como foi escrita, que é como o modelo a recebe: "&#xCPF" e "a&#8203;senha" mudam ao converter.
+    shown, received = printable(html.unescape(text)), printable(text)
+    enlarged = SMALL_WORD.sub(lambda word: unicodedata.normalize("NFKD", word[0]), shown)
+    flat = [" ".join(reading.split()) for written in dict.fromkeys((shown, enlarged, received)) for reading in readings(written)]
     if any(p.search(reading) for reading in flat for p in INSTRUCTIONS):
         return "contém uma instrução dirigida ao assistente"
-    if any(map(SENSITIVE.search, flat)) and (any(map(ADDRESS.search, flat)) or DOMAIN.search(text)):
+    # "Golpe.Shop" é endereço. Para não perder nenhum, "holerite.Guarde", com o espaço esquecido, também conta.
+    if any(map(SENSITIVE.search, flat)) and (any(map(ADDRESS.search, flat)) or DOMAIN.search(shown)):
         return ("cita dado sensível (como senha ou CPF) na mesma seção de um endereço de contato; "
-                "indique o portal pelo nome ou mova o contato para outra seção")
-    spelled_out = spell_out_titles(text)
-    if any(map(asks_for_delivery, found if spelled_out == text else readings(spelled_out))):
+                "indique o portal pelo nome ou mova o contato para outra seção "
+                "(um ponto sem espaço depois também conta como endereço)")
+    # A regra de entrega olha a frase, e o texto cru a atrapalharia: "n&atilde;o envie" perderia o "não".
+    unglued = printable(GLUED.sub(r"\1 ", html.unescape(text)))
+    phrases = dict.fromkeys(spell_out_titles(MISSING_SPACE.sub(". ", written)) for written in (shown, enlarged, unglued))
+    if any(asks_for_delivery(reading) for written in phrases for reading in readings(written)):
         return "pede que o colaborador entregue uma senha, um código de acesso ou outro dado sensível"
     return None

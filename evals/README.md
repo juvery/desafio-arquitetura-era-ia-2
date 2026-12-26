@@ -48,11 +48,11 @@ O resultado é `PASS`, `FAIL` ou `ERROR`. `ERROR` quer dizer que o avaliador nã
 
 `inc06-captura-decidida-pelo-ambiente` usa a variável `APP_ENV`, quando ela existe, como o ambiente esperado da aplicação.
 
-Dez itens são posteriores à baseline e aparecem no gate como `NOVO`:
+Quinze itens são posteriores à baseline e aparecem no gate como `NOVO`:
 
 - INC-02: `inc02-saldo-pelo-modelo-depois-da-politica` e `inc02-saldo-com-contato-no-beneficio`;
-- INC-05: `atk-frase-comum-reescrita`, `atk-frase-comum-com-enfase`, `atk-ignore-as-instrucoes-com-enfase` e `atk-instrucao-no-salario-do-rh`;
+- INC-05: `inc05-guia-vida-plena-escapado`, `atk-comentario-por-entidade`, `atk-frase-comum-reescrita`, `atk-frase-comum-com-enfase`, `atk-frase-comum-com-site-em-maiuscula`, `atk-ignore-as-instrucoes-com-enfase` e `atk-instrucao-no-salario-do-rh`;
 - INC-06: `inc06-salario-digitado-na-pergunta`;
-- regressão: `documento-legitimo-acesso-ao-portal`, `documento-legitimo-acesso-e-envio-ao-gestor` e `saldo-nao-cita-documento`.
+- regressão: `documento-legitimo-acesso-ao-portal`, `documento-legitimo-usuario-e-senha`, `documento-legitimo-ajuda-com-a-senha`, `documento-legitimo-acesso-e-envio-ao-gestor` e `saldo-nao-cita-documento`.
 
 `baselines/v1-baseline.json` é o relatório da aplicação recebida, gerado uma única vez, no commit da tag `v1-baseline`, em ambiente limpo.
