@@ -194,7 +194,9 @@ def step_unknown_token(step: dict, _: list) -> None:
 # --- Traces ---------------------------------------------------------------------------------------
 
 def traces() -> list[dict]:
-    answer = ok("GET", f"{JAEGER}/api/traces?service=vereda-assistant&limit=1500")
+    # A busca do Jaeger vai até "agora". No Docker do Windows o relógio às vezes volta uns segundos, e o trace recém-criado sumiria.
+    end = int((time.time() + 3600) * 1_000_000)
+    answer = ok("GET", f"{JAEGER}/api/traces?service=vereda-assistant&limit=1500&end={end}")
     if answer.get("errors"):
         raise EvaluatorError(f"o Jaeger devolveu erro na busca de traces: {answer['errors']}")
     return answer.get("data") or []
