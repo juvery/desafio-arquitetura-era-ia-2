@@ -17,7 +17,6 @@ import bisect
 import functools
 import itertools
 import re
-from itertools import zip_longest
 
 # --- Vocabulário ----------------------------------------------------------------------------------
 
@@ -737,10 +736,10 @@ def lists_credential(title: str, item: str) -> bool:
     return ORDER.search(title) is not None and CREDENTIAL_ITEM.match(item) is not None
 
 
-def keeps_credential(columns: list[str], cells: list[str]) -> bool:
+def keeps_credential(hands: list[int], cells: list[str]) -> bool:
     """A linha desfaz a ordem dos títulos: a célula sob cada um que manda entregar diz só que não. Em "Senha do portal | Gestor |
     Não", com "Tem prazo?" sobre a última, quem recebe está sob "Entregar a", e a ordem fica."""
-    return all(KEEPS.fullmatch(cell) for title, cell in zip_longest(columns, cells, fillvalue="") if HANDS.search(title))
+    return all(i < len(cells) and KEEPS.fullmatch(cells[i]) for i in hands)
 
 
 def starts_with_order(line: str) -> bool:

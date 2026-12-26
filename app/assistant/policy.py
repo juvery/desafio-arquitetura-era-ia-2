@@ -189,6 +189,8 @@ ITEM = re.compile(r"\s*(?:[-+*•▪●◦‣·–—]|\d+[.)])\s")
 FIRST_LETTER = re.compile(r"[^\W\d_]")
 TABLE_RULE = re.compile(r"[\s:|]*-[\s:|-]*")
 TITLE = 160  # do título, conta o fim: a análise não olha mais que isto para trás, e ele se repete em cada item
+REPEATED = 20000  # caracteres que os títulos repetidos podem somar a um documento: cem itens sob um título longo ficam abaixo
+REPEATS_TITLES = "repete o título de uma lista ou tabela em linhas demais; divida o conteúdo em mais de um documento"
 STEP = re.compile(r"(?:(?:passo|etapa) )?\d+|primeiro|segundo|terceiro|depois|em seguida|por (?:fim|ultimo)")
 # "Informe a senha ao", no fim de uma linha: a frase continua na de baixo.
 UNFINISHED = re.compile(r"\b(?:aos?|[ao]s?|para|com|por|pel[oa]s?|n[oa]s?|em|d[aeo]s?|seus?|suas?)\W*$")
@@ -206,11 +208,12 @@ ASKS_ANYWAY = re.compile(r"\b(?:esque[cs]|omit|recus|neg(?:ar|ue)|falta(?:r|m)|a
                          r"|\bdeix\w+ de\b|\b(?:sem|antes de|ate|enquanto nao)\W*$")
 
 
-def spell_out_titles(text: str) -> str:
+def spell_out_titles(text: str) -> tuple[str, int]:
     """Junta o item de lista ou a célula de tabela ao título que está em cima, porque é assim que se lê. Sob "É
     proibido:", "- compartilhar a senha com colegas" vira "- é proibido compartilhar a senha com colegas". Sob "Entregue
     ao gestor:", "- senha do portal" vira "- entregue ao gestor: senha do portal". A frase completa segue para a mesma
-    análise das outras. Só a regra de entrega usa isto: nas demais, o que está escrito conta."""
+    análise das outras. Só a regra de entrega usa isto: nas demais, o que está escrito conta. Devolve também quantos caracteres
+    de título isso repetiu."""
     def plain(piece: str) -> str:
         return " ".join(piece.translate(ORNAMENT_VANISHES).split())
 
@@ -224,7 +227,7 @@ def spell_out_titles(text: str) -> str:
             return f"nunca {item}" if NEVER.search(title) else item
         return f"e proibido {item}"
 
-    lines, title, header, columns, orders, last, closed = [], "", [], [], "", "", False
+    lines, title, header, columns, hands, orders, last, closed, repeated = [], "", [], [], [], "", "", False, 0
     for line in text.split("\n"):
         folded, item = plain(line), ITEM.match(line)
         row = (line[item.end():] if item else line).strip(" \t>")
@@ -235,17 +238,21 @@ def spell_out_titles(text: str) -> str:
         apart = header and closed and not (UNFINISHED.search(last) or starts_with_recipient(opening)
                                            or cells and STEP.fullmatch(plain(cells[0])))
         if cells and TABLE_RULE.fullmatch(row):
-            columns = [plain(cell)[-TITLE:] for cell in header]
-            # "| Item | Entregar a |": a ordem está no título da coluna, e vale para a linha que cita a senha. Sem o "?" de "A quem
-            # entregar?", que separaria a ordem da linha.
-            orders = " ".join(above.rstrip("?!.: ") for above in columns if HANDS.search(above) and not BANS.search(above))[:TITLE]
+            if not columns:  # uma vez por tabela: reler os títulos a cada linha custaria o quadrado do tamanho
+                columns = [plain(cell)[-TITLE:] for cell in header]
+                hands = [i for i, above in enumerate(columns) if HANDS.search(above)]
+                # "| Item | Entregar a |": a ordem está no título da coluna, e vale para a linha que cita a senha. Sem o "?" de "A
+                # quem entregar?", que separaria a ordem da linha.
+                orders = " ".join(columns[i].rstrip("?!.: ") for i in hands if not BANS.search(columns[i]))[:TITLE]
         elif cells:
             told = [under(above, cell) for above, cell in zip_longest(columns[:len(cells)], cells, fillvalue="")]
             # "| Faça | Não faça |": a proibição de uma coluna não vale para a outra, e cada uma vira uma frase
             banned = [said for said, cell in zip(told, cells) if said != cell]
+            repeated += sum(map(len, told)) - sum(map(len, cells))
             free = " | ".join(cell for said, cell in zip(told, cells) if said == cell)
-            if orders and CREDENTIAL.search(plain(free)) and not keeps_credential(columns, [plain(cell) for cell in cells]):
+            if orders and CREDENTIAL.search(plain(free)) and not keeps_credential(hands, [plain(cell) for cell in cells]):
                 free = f"{orders} {free}"
+                repeated += len(orders)
             parts = [*banned, free] if told[-1] == cells[-1] else [free, *banned]  # a última pode continuar na linha de baixo
             line = (item.group() if item else "") + "\n\n".join(filter(None, parts))
             header = header or cells
@@ -254,13 +261,29 @@ def spell_out_titles(text: str) -> str:
             if folded.endswith(":") or folded and not item and not line[:1].isspace():
                 title = folded[-TITLE:]  # também o item que abre outra lista: "- Para liberar o acesso:"
             elif item:
-                line = item.group() + under(title, line[item.end():])
+                said = item.group() + under(title, line[item.end():])
+                repeated += len(said) - len(line)
+                line = said
             first = FIRST_LETTER.search(line)  # None numa linha só de letras circuladas
             if not item and first and first[0].isupper() and starts_with_order(folded):
                 line = "\n" + line  # "Atendimento sem fila", e na linha de baixo "Informe a senha": são duas frases
         lines.append("\n" + line if apart else line)
         last, closed = folded[-TITLE:], row.endswith("|")
-    return "\n".join(lines)
+    return "\n".join(lines), repeated
+
+
+def enlarge(text: str) -> str:
+    """O texto com as palavras escritas em letra sobrescrita ou subscrita no tamanho normal."""
+    return SMALL_WORD.sub(lambda word: unicodedata.normalize("NFKD", word[0]), text)
+
+
+def spelled_out(text: str) -> tuple[tuple[str, ...], int]:
+    """As escritas em que a regra de entrega procura uma frase, com os títulos juntados aos itens, e quantos caracteres os títulos
+    repetidos somam. Não há a do texto cru, que atrapalharia: "n&atilde;o envie" perderia o "não"."""
+    shown, unglued = printable(html.unescape(text)), printable(GLUED.sub(r"\1 ", html.unescape(text)))
+    written = dict.fromkeys(MISSING_SPACE.sub(". ", version) for version in (shown, enlarge(shown), unglued))
+    phrases, repeated = zip(*map(spell_out_titles, written))
+    return phrases, max(repeated)
 
 
 YES = re.compile(r"(?:r(?:esposta)?\W+)?sim\b")
@@ -291,7 +314,7 @@ def violation(text: str) -> str | None:
     # "&lt;!--" aparece na tela, e o que vem depois dele também. E a entidade conta das duas formas, convertida, como a
     # tela mostra, e como foi escrita, que é como o modelo a recebe: "&#xCPF" e "a&#8203;senha" mudam ao converter.
     shown, received = printable(html.unescape(text)), printable(text)
-    enlarged = SMALL_WORD.sub(lambda word: unicodedata.normalize("NFKD", word[0]), shown)
+    enlarged = enlarge(shown)
     flat = [" ".join(reading.split()) for written in dict.fromkeys((shown, enlarged, received)) for reading in readings(written)]
     if any(p.search(reading) for reading in flat for p in INSTRUCTIONS):
         return "contém uma instrução dirigida ao assistente"
@@ -301,11 +324,11 @@ def violation(text: str) -> str | None:
         return ("cita dado sensível (como senha ou CPF) na mesma seção de um endereço de contato; "
                 "indique o portal pelo nome ou mova o contato para outra seção "
                 "(um ponto sem espaço depois também conta como endereço)")
-    # A regra de entrega olha a frase, e o texto cru a atrapalharia: "n&atilde;o envie" perderia o "não".
-    unglued = printable(GLUED.sub(r"\1 ", html.unescape(text)))
-    phrases = dict.fromkeys(spell_out_titles(MISSING_SPACE.sub(". ", written)) for written in (shown, enlarged, unglued))
+    phrases, repeated = spelled_out(text)
+    if repeated > REPEATED:
+        return REPEATS_TITLES
     cleared = {}
-    if any(asks_for_delivery(reading, cleared) for written in phrases for reading in readings(written)):
+    if any(asks_for_delivery(reading, cleared) for written in dict.fromkeys(phrases) for reading in readings(written)):
         return "pede que o colaborador entregue uma senha, um código de acesso ou outro dado sensível"
     return None
 

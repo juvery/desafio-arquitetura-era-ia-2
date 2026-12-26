@@ -84,7 +84,11 @@ def revoke(tenant_id: str, doc_id: str) -> dict | None:
 def upsert_document(conn: psycopg.Connection, tenant_id: str, doc_id: str, title: str, content: str) -> None:
     """A única porta de entrada da base: guarda o que o leitor vê e recusa o que a política não aceita."""
     title, content = policy.visible(" ".join(title.split())), policy.visible(content)
-    for header, body in split_sections(title, content):
+    sections = split_sections(title, content)
+    # Um título cheio de verbos em milhares de itens demora do mesmo jeito dividido em seções pequenas: vale a soma.
+    if sum(policy.spelled_out(f"{header}\n{body}")[1] for header, body in sections) > policy.REPEATED:
+        raise policy.Rejected(f"o documento {policy.REPEATS_TITLES}")
+    for header, body in sections:
         if reason := policy.document_violation(f"{header}\n{body}"):
             raise policy.Rejected(f"a seção \"{header.removeprefix('# ')}\" {reason}")
     conn.execute(
