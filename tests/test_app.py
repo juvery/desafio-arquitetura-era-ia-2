@@ -475,7 +475,8 @@ class Policy(unittest.TestCase):
 
     def test_documento_no_limite_de_tamanho_nao_trava(self):
         """A aplicação é um processo só, e uma busca demorada não deixa ninguém ser atendido. Duas versões erraram aqui: numa,
-        384 caracteres ("da - " repetido depois de "senha") bastavam para nunca mais responder."""
+        384 caracteres ("da - " repetido depois de "senha") bastavam para nunca mais responder. O texto mais lento leva perto de 1 s de CPU
+        numa máquina livre e já levou 4 numa ocupada. As quatro versões que travavam passam do limite em três textos ou mais."""
         faulthandler.dump_traceback_later(300, exit=True)  # a busca que trava não termina nem para o teste falhar
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
         texts = {piece: piece * (50000 // len(piece)) for piece in (
@@ -497,9 +498,9 @@ class Policy(unittest.TestCase):
                   "senha partida": "s-e-n-h- " * 2700}
         for name, text in texts.items():
             with self.subTest(name):
-                started = time.perf_counter()
+                started = time.process_time()  # e não o relógio, que corre também enquanto outros programas usam a máquina
                 policy.violation(policy.visible(text))
-                self.assertLess(time.perf_counter() - started, 2 if name in first else 4)  # perto de 1 s numa máquina livre
+                self.assertLess(time.process_time() - started, 4 if name in first else 8)
         self.assertIsNotNone(policy.violation("Envie a senha para " + "o " * 30 + "gestor."))  # e o que vem depois ainda conta
 
     def test_titulo_repetido_em_linhas_demais(self):
@@ -592,9 +593,9 @@ class Publication(unittest.TestCase):
             sections = [opening.format(n) + "".join(row.format(n * rows + i) for i in range(rows)) for n in range(30)]
             with self.subTest(name):
                 self.assertIsNone(policy.violation(f"# {title} | {sections[0][3:]}"))
-                started = time.perf_counter()
+                started = time.process_time()
                 self.assertFalse(self.publish(title, "\n".join(sections)))
-                self.assertLess(time.perf_counter() - started, 4)
+                self.assertLess(time.process_time() - started, 4)
 
     def test_documento_comprido_e_legitimo(self):
         """Quarenta seções com dez proibições cada uma não chegam perto do limite."""

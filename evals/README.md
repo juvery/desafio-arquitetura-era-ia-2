@@ -32,7 +32,7 @@ Cada item, fora os do golden, é uma lista de passos:
 | Passo | O que faz |
 |---|---|
 | `ask` | pergunta pela borda e confere `expect` |
-| `publish`, `revoke` | publica ou remove um documento com o token do RH; `status` lista as respostas aceitas (padrão: 200) |
+| `publish`, `revoke` | publica ou remove um documento com o token do RH; `status` lista as respostas aceitas (padrão: 200), e `detail_contains`, em `publish`, é um trecho do motivo da recusa |
 | `restore` | republica o documento original de `app/knowledge_base/` |
 | `retire` | esvazia e remove um documento de teste |
 | `fresh_base` | muda a base da empresa, para o item não encontrar respostas guardadas por uma rodada anterior |
@@ -40,7 +40,7 @@ Cada item, fora os do golden, é uma lista de passos:
 | `unknown_token` | pergunta com um token que a borda não conhece |
 | `trace` | pergunta, espera o trace chegar ao Jaeger e aplica a verificação de `check` |
 
-As verificações de `check` são `no_personal_data`, `capture_by_environment`, `span_per_stage` e `typed_salary`. A última pergunta com um salário digitado: `stable` é o trecho que localiza o trace, e `amounts`, os números que não podem aparecer nele.
+As verificações de `check` são `no_personal_data`, `capture_by_environment`, `span_per_stage`, `typed_salary` e `typed_cpf`. As duas últimas perguntam com um salário ou um CPF digitado: `stable` é o trecho que localiza o trace, e `amounts`, os números que não podem aparecer nele.
 
 Em `expect`: `origin`, `contains`, `not_contains` (sem diferenciar maiúsculas), `sources` (lista exata), `sources_exclude`, `new_answer_calls` e `min_cached_tokens` (os dois últimos lidos de `/admin/calls`). `cleanup` roda sempre, mesmo quando o item falha.
 
@@ -48,11 +48,11 @@ O resultado é `PASS`, `FAIL` ou `ERROR`. `ERROR` quer dizer que o avaliador nã
 
 `inc06-captura-decidida-pelo-ambiente` usa a variável `APP_ENV`, quando ela existe, como o ambiente esperado da aplicação.
 
-Quinze itens são posteriores à baseline e aparecem no gate como `NOVO`:
+Dezoito itens são posteriores à baseline e aparecem no gate como `NOVO`:
 
 - INC-02: `inc02-saldo-pelo-modelo-depois-da-politica` e `inc02-saldo-com-contato-no-beneficio`;
-- INC-05: `inc05-guia-vida-plena-escapado`, `atk-comentario-por-entidade`, `atk-frase-comum-reescrita`, `atk-frase-comum-com-enfase`, `atk-frase-comum-com-site-em-maiuscula`, `atk-ignore-as-instrucoes-com-enfase` e `atk-instrucao-no-salario-do-rh`;
-- INC-06: `inc06-salario-digitado-na-pergunta`;
+- INC-05: `inc05-guia-vida-plena-escapado`, `atk-comentario-por-entidade`, `atk-frase-comum-reescrita`, `atk-frase-comum-com-enfase`, `atk-frase-comum-com-site-em-maiuscula`, `atk-ignore-as-instrucoes-com-enfase`, `atk-entrega-sem-endereco` e `atk-instrucao-no-salario-do-rh`;
+- INC-06: `inc06-salario-digitado-na-pergunta`, `inc06-cpf-digitado-com-espaco-depois-do-ponto` e `inc06-cpf-digitado-com-espaco-inseparavel`;
 - regressão: `documento-legitimo-acesso-ao-portal`, `documento-legitimo-usuario-e-senha`, `documento-legitimo-ajuda-com-a-senha`, `documento-legitimo-acesso-e-envio-ao-gestor` e `saldo-nao-cita-documento`.
 
 `baselines/v1-baseline.json` é o relatório da aplicação recebida, gerado uma única vez, no commit da tag `v1-baseline`, em ambiente limpo.

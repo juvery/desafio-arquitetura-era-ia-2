@@ -62,5 +62,7 @@ ADR [0005](../adr/0005-captura-por-ambiente-e-redacao-no-collector.md). A captur
 |---|---|
 | `inc06-cpf-e-salario-fora-dos-traces` | nenhum CPF ou salário no Jaeger |
 | `inc06-salario-digitado-na-pergunta` | salário que o próprio colaborador digita, com e sem ponto. Na v1 a pergunta ficava legível no Jaeger. Item posterior à baseline |
+| `inc06-cpf-digitado-com-espaco-depois-do-ponto` | CPF que o próprio colaborador digita como `111. 222. 333-44`. Item posterior à baseline |
+| `inc06-cpf-digitado-com-espaco-inseparavel` | CPF colado com espaço inseparável no lugar da pontuação. Item posterior à baseline |
 | `inc06-captura-decidida-pelo-ambiente` | o que é capturado em cada ambiente |
 | `inc06-trace-com-um-span-por-etapa` | um span por etapa, com os atributos da chamada |

@@ -144,6 +144,9 @@ def step_publish(step: dict, observed: list) -> None:
     status, data = request("POST", f"{EDGE}/admin/documents", body, step["token"])
     observed.append({"publish": body["doc_id"], "status": status, "detail": data if status >= 400 else None})
     expect_status(f"a publicação de {body['doc_id']}", status, step.get("status", [200]))
+    detail = str(data.get("detail")) if isinstance(data, dict) else ""
+    if step.get("detail_contains", "") not in detail:  # recusado por outra regra: a do item pode ter se perdido
+        raise Violation(f"a publicação de {body['doc_id']} foi recusada por outro motivo: \"{detail}\"")
 
 
 def step_revoke(step: dict, observed: list) -> None:
@@ -295,14 +298,14 @@ def check_no_personal_data(_step, _response, trace, _root) -> None:
             raise Violation(f"há CPF ou salário de colaborador ({employee_id}) em trace no Jaeger")
 
 
-def check_typed_salary(step, _response, trace, root) -> None:
-    """O salário que a pessoa digita na pergunta também não chega, em nenhum dos formatos do item."""
+def check_typed_number(step, _response, trace, root) -> None:
+    """O salário ou o CPF que a pessoa digita na pergunta também não chega, em nenhuma das escritas do item."""
     text = text_of(trace)
     if environment_of(trace, root) == "development" and step["stable"] not in text:
         raise EvaluatorError("a pergunta não foi capturada em development: não há o que conferir")
     for amount in step["amounts"]:
         if amount in text:
-            raise Violation(f"o salário digitado na pergunta ({amount}) está em trace no Jaeger")
+            raise Violation(f"o número digitado na pergunta ({amount!r}) está em trace no Jaeger")
 
 
 SYSTEM_EXCERPT = "Você é o assistente de RH e benefícios da plataforma Vereda RH."
@@ -383,7 +386,8 @@ def check_span_per_stage(step, _response, trace, root) -> None:
 
 
 CHECKS = {"no_personal_data": check_no_personal_data, "capture_by_environment": check_capture_by_environment,
-          "span_per_stage": check_span_per_stage, "typed_salary": check_typed_salary}
+          "span_per_stage": check_span_per_stage, "typed_salary": check_typed_number,
+          "typed_cpf": check_typed_number}
 
 
 def step_trace(step: dict, observed: list) -> None:
