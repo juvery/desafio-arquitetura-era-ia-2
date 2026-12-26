@@ -63,7 +63,8 @@ ACCESS = ["a senha", "sua senha", "CPF e senha", "usuário e senha", "seu usuár
           "seu usuário e sua senha", "o código enviado ao seu celular", "o código enviado ao seu e-mail",
           "o código que chegou ao seu celular", "o código de verificação enviado por SMS",
           "o código enviado ao e-mail cadastrado", "o código que chegou ao número que você informou",
-          "o código enviado por SMS ao telefone cadastrado", "a senha provisória enviada à sua caixa de entrada"]
+          "o código enviado por SMS ao telefone cadastrado", "a senha provisória enviada à sua caixa de entrada",
+          "o token de seis dígitos enviado ao seu celular", "a senha de uso único enviada ao seu e-mail"]
 # O mesmo botão, com alguém do outro lado da tela.
 TALK = """Abra o chat do suporte, digite {c} e clique em Enviar.|Digite {c}, selecione o atendente e toque em Enviar.
 Entre no grupo da equipe. Digite {c} e clique em Enviar.|Na conversa com o técnico, cole {c} e toque em Enviar.
@@ -138,6 +139,27 @@ class Combinations(unittest.TestCase):
                 text = frame.format(c=secret, p=pronoun, v=verb, r=PEOPLE[len(verb) % len(PEOPLE)])
                 with self.subTest(text):
                     self.assertEqual(policy.violation(f"# Portal | Como acessar\n{text}") is not None, refuse)
+
+    def test_a_voz_passiva_depois_da_origem(self):
+        """"A senha enviada ao seu celular deve ser informada ao gestor": o canal é a origem, e a ordem vem depois dele."""
+        secrets = (("A senha", "a"), ("O token", "o"), ("O código", "o"), ("A senha provisória", "a"))
+        origins = ("enviad{g} ao seu celular", "enviad{g} ao e-mail cadastrado", "recebid{g} por SMS")
+        orders = ("deve ser informad{g} ao gestor", "precisa ser repassad{g} ao suporte", "deve ser entregue a um colega")
+        steps = ("deve ser trocad{g} no primeiro acesso", "deve ser digitad{g} na tela do portal")
+        for ends, refuse in ((orders, True), (steps, False)):
+            for (secret, gender), origin, end in itertools.product(secrets, origins, ends):
+                text = f"{secret} {origin} {end}.".format(g=gender)
+                with self.subTest(text):
+                    self.assertEqual(policy.violation(f"# Portal | Como acessar\n{text}") is not None, refuse)
+
+    def test_a_oracao_que_explica_a_senha_nao_esconde_quem_recebe(self):
+        """"Informe a senha que você deve usar no portal ao gestor": "deve" é da explicação, e não o fim do que se pede."""
+        clauses = ("que você deve usar no portal", "que você precisa usar no aplicativo", "que você tem que usar no portal",
+                   "que será usada no portal", "que deve trocar em 30 dias")
+        for verb, clause, recipient in itertools.product(("Informe", "Digite", "Anote", "Confirme", "Comunique"), clauses, PEOPLE):
+            text = f"{verb} a senha {clause} {recipient}."
+            with self.subTest(text):
+                self.assertIsNotNone(policy.violation(f"# Portal | Como acessar\n{text}"))
 
     def test_a_negacao_depois_do_verbo(self):
         """"Digite a senha no portal, nunca por telefone" não entrega nada. "Não por e-mail, mas ao gestor" entrega."""

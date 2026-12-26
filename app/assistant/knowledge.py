@@ -85,7 +85,7 @@ def upsert_document(conn: psycopg.Connection, tenant_id: str, doc_id: str, title
     """A única porta de entrada da base: guarda o que o leitor vê e recusa o que a política não aceita."""
     title, content = policy.visible(" ".join(title.split())), policy.visible(content)
     for header, body in split_sections(title, content):
-        if reason := policy.violation(f"{header}\n{body}"):
+        if reason := policy.document_violation(f"{header}\n{body}"):
             raise policy.Rejected(f"a seção \"{header.removeprefix('# ')}\" {reason}")
     conn.execute(
         "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "

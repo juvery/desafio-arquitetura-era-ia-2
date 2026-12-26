@@ -17,6 +17,7 @@ import bisect
 import functools
 import itertools
 import re
+from itertools import zip_longest
 
 # --- Vocabulário ----------------------------------------------------------------------------------
 
@@ -100,13 +101,16 @@ _CONTAINER = (r"(?:(?:(?:\w+ )?(?:digito|numero|algarismo|caractere)|foto|copia|
               rf"(?:d[aeo]s?|com) {_DET}*)?")
 # O aparelho ou o canal do próprio colaborador: "o código enviado ao seu celular".
 _OWN = r"(?:(?:numero d[eo] )?(?:celular|telefone|whatsapp)|aparelho|e-?mail|aplicativo)"
+_STOPS = (r"(?:e|ou|ao|aos|para|com|a (?:uma?|algum|qualquer|outr[oa]|colegas|terceiros|alguem)"
+          r"|(?:n[oa]|num|em|pel[oa]) (?:ramal|chat|grupo|verso|bilhete|formulario|papel|mural))")
+_MODAL = r"(?:(?:dev|precis|pod)\w+|tem que|tera que) (?:\w+mente )?(?:ser|ficar)|sera|serao|sejam?"
 _DETAIL = (rf"(?: (?:de acesso (?:aos?|n[oa]) (?:{_PLACE}|ponto|holerite|contracheque|refeitorio)"
            r"|d[aeo]s? (?:seu |sua )?[\w-]+|provisori[ao]s?|inicia(?:l|is)|pessoa(?:l|is)"
            r"|individua(?:l|is)|atual|nov[ao]|antig[ao]|vencid[ao]|escolhid[ao]|cadastrad[ao]|temporari[ao]))*"
-           # "que chegou no celular", sem engolir quem recebe: "a um colega", "no ramal"
-           r"(?: (?:que|(?:receb|envi|ger|cri|fornec|inform|encaminh|defin|afix)[ai]d[oa]s?)\b"
-           r"(?: (?!(?:e|ou|ao|aos|para|com|a (?:uma?|algum|qualquer|outr[oa]|colegas|terceiros|alguem)"
-           r"|(?:n[oa]|num|pel[oa]) (?:ramal|chat|grupo|verso|bilhete|formulario|papel|mural))\b)[\w-]+){0,6}"
+           # "que chegou no celular", sem engolir quem recebe, "a um colega", "no ramal", nem o que a frase manda fazer:
+           # em "a senha que será enviada deve ser informada", "será" é da oração, e "deve" já é a ordem.
+           rf"(?: (?:que|(?:receb|envi|ger|cri|fornec|inform|encaminh|defin|afix)[ai]d[oa]s?)\b"
+           rf"(?: (?!(?:{_STOPS}|(?<!\bque )(?:{_MODAL}))\b)[\w-]+){{0,6}}"
            rf"(?: (?:ao|para o|para) seu {_OWN}\b)?)?")
 _RELATIVE = rf"(?:(?: que|(?<=quem))(?: (?!(?:e|ou|{_GIVE}|{_TELL})\b)[\w-]+){{0,8}})?"  # "ao colega que vai sacar"
 _NOT_WHO = (rf"(?:{_PLACE}|{_SURFACE}|fim|final|inicio|termino|lado|menos|todo|mes|dia|ano|primeir[oa]|segund[oa]|vivo|longo"
@@ -265,6 +269,14 @@ SPEAKS = re.compile(r"avis|inform|comuni|soletr|rep[ei]t|respond|le[ir]")
 RETYPES = re.compile(r"rep[ei]t|le[ir]")
 SAYS = re.compile(r"inform|comunic|anot|escrev|confirm|soletr")
 ORDER = re.compile(rf"\b(?:{_GIVE}|{_TELL})\b")
+# Num título de coluna, só o verbo que passa a coisa adiante: "Com quem falar", "O que apresentar" e "Passar em" são de tabela
+# de contatos.
+HANDS = re.compile(rf"\b(?!fal|apresent|cont|di[gz]|pass\w+\b(?! aos?\b| a$)){_GIVE}\b")
+# "Senha do portal | Nunca envie; é pessoal": sob a ordem do título, a célula é só a negação. Com qualquer outra coisa nela, como
+# em "Não deixe na mesa; leve à sala 12", a ordem fica.
+KEEPS = re.compile(rf"\W*(?:(?:nunca|jamais|nao)(?: (?:se )?(?:{_GIVE}|{_TELL}|aplica))?|(?:a )?ninguem)"
+                   r"(?: (?:a|com) (?:ninguem|terceiros|colegas|outr[oa]s?(?: pessoas?)?))?"
+                   r"(?:[,;.:]? (?:ela )?e (?:pessoal|individual|sigilosa|secreta|confidencial|intransferivel)(?: e intransferivel)?)?\W*")
 # "Se esquecer a senha, fale com o RH", "passe na TI": sem objeto, estes verbos não entregam nada.
 VISITS = re.compile(rf"fal\w+ (?:\w+ )?com\b|cont\w+ com\b|apresent\w+-se\b|pass\w+ (?:n|pel)[oa]s? {_DET}*{_PERSON}\b")
 CREDENTIAL_ITEM = re.compile(rf"\W*(?:{_DET}*[\w-]+(?:,| e| ou) )?{_DET}*{_CONTAINER}{CREDENTIAL_WORDS}\b")
@@ -452,7 +464,7 @@ class Sentence:
                 continue
             gap = self.text[self.roles[subject][1].end():found.start()].strip()
             # "a senha chega por SMS e deve ser..."
-            follows = len(gap.split()) <= 2 or re.search(r"(?:,| e| ou| que| nao)$", gap)
+            follows = len(gap.split(None, 2)) <= 2 or gap.endswith((",", " e", " ou", " que", " nao"))  # sem percorrer o trecho todo
             feminine = FEMININE.search(self.roles[subject][1].group()) is not None
             done = found["given"] or found["told"] or found["taken"]
             agrees = done.startswith("entregue") or feminine == (done.rstrip("s")[-1] == "a")
@@ -686,10 +698,10 @@ PROCLISIS = re.compile(rf"\b(nao|nunca|jamais|que|e|depois|voce) ([oa]s?) (?!\w+
                        rf"({_GIVE}|{_TELL}|entreguem?)(?![\w-])")
 # "Digite o código enviado ao e-mail cadastrado": o canal é de onde o código veio, e não para onde vai. Só quando ele é o do
 # próprio colaborador e o que segue é o resto do passo. "Ao e-mail do gestor", "por telefone" e "no balcão" ficam na frase.
-_CHANNEL = (r"(?:(?:numero|endereco)(?: d[eo] (?:seu )?(?:celular|telefone|e-?mail))?|celular|telefone|smartphone|aparelho|dispositivo"
+_CHANNEL = (r"(?:(?:numero|endereco)(?: d[eo] (?:seu )?(?:celular|telefone|e-?mail))?|celular|telefone(?: celular)?|smartphone|aparelho|dispositivo"
             r"|e-?mail|correio eletronico|caixa d[ae] (?:e-?mail|entrada|mensagens)(?: do (?:seu )?e-?mail)?|aplicativo(?: autenticador)?)")
-_AT_SIGNUP = r"(?: (?:n[oa]|em) (?:seu |sua )?(?:cadastro|admissao|contratacao|contrato|ficha|portal))?"
-_HIS_OWN = (rf"(?: (?:(?:cadastrad|registrad|informad)[oa]{_AT_SIGNUP}|corporativ[oa]|pessoal|de cadastro|da (?:sua )?(?:conta|empresa)"
+_AT_SIGNUP = r"(?: (?:n[oa]|em) (?:seu |sua )?(?:cadastro|admissao|contratacao|contrato|ficha|portal)| pel[oa] (?:rh|empresa))?"
+_HIS_OWN = (rf"(?: (?:corporativ[oa]|pessoal))?(?: (?:(?:cadastrad|registrad|informad)[oa]{_AT_SIGNUP}|de cadastro|da (?:sua )?(?:conta|empresa)"
             rf"|que (?:voce )?(?:informou|cadastrou|registrou|consta){_AT_SIGNUP}|n[oa] seu (?:celular|telefone)))?")
 _STEP_GOES_ON = (r"(?= ?(?:[.,;:!?)]|$)| (?:e )?(?:cli(?:c|qu)|to(?:c|qu)|apert|pression|selecion|conclu|avanc|prossig|finaliz|cri|defin"
                  r"|escolh|entr|acess|aguard|copi|memoriz|tro(?:c|qu))\w*\b"
@@ -701,10 +713,18 @@ ORIGIN = re.compile(r"\b((?:(?:envi|encaminh|mand)(?:ad[oa]s?|ou|amos|aremos|ara
                     rf" (?:ao|para) (?:[oa] )?(?:seu |sua )?{_CHANNEL}{_HIS_OWN}{_STEP_GOES_ON}")
 
 
+# "O token de seis dígitos recebido por SMS": o canal logo depois do particípio também é origem.
+CAME_BY = re.compile(r"\b((?:receb|envi|encaminh|mand|ger)[ai]d[oa]s?) (?:por|via|pel[oa]) (?:seu |sua )?"
+                     r"(?:sms|e-?mail|mensage(?:m|ns)(?: de texto)?|whatsapp|aplicativo|app)\b(?! (?:d[aeo]s?|por|via|pel[oa]s?)\b)")
+
+
 def rephrase(sentence: str) -> str:
-    """A mesma frase sem artigos em fila, com o pronome depois do verbo e com o canal de onde o código veio lido como SMS."""
+    """A mesma frase sem artigos em fila, com o pronome depois do verbo e sem o canal de onde o código veio, ou com ele lido como SMS."""
     sentence = PROCLISIS.sub(r"\1 \3-\2", ENDLESS_ARTICLES.sub("a ", sentence))
     received = ORIGIN.sub(r"\1 por sms", sentence)
+    bare = CAME_BY.sub(r"\1", received)
+    if len(CREDENTIAL.findall(bare)) == len(CREDENTIAL.findall(received)):  # às vezes é o canal que diz que o código é de acesso
+        received = bare
     # "No atendimento por voz, leia o código enviado ao número cadastrado" e "enviaremos um número ao seu celular" ficam como estão.
     heard = LISTENING.search(received) or SOMEONE_ASKS.search(received)
     if received != sentence and CREDENTIAL.search(sentence) and (heard or not CREDENTIAL.search(received)):
@@ -715,6 +735,12 @@ def rephrase(sentence: str) -> str:
 def lists_credential(title: str, item: str) -> bool:
     """O item é uma senha, e o título manda entregar o que está na lista: "Entregue ao gestor:" e "- senha do portal"."""
     return ORDER.search(title) is not None and CREDENTIAL_ITEM.match(item) is not None
+
+
+def keeps_credential(columns: list[str], cells: list[str]) -> bool:
+    """A linha desfaz a ordem dos títulos: a célula sob cada um que manda entregar diz só que não. Em "Senha do portal | Gestor |
+    Não", com "Tem prazo?" sobre a última, quem recebe está sob "Entregar a", e a ordem fica."""
+    return all(KEEPS.fullmatch(cell) for title, cell in zip_longest(columns, cells, fillvalue="") if HANDS.search(title))
 
 
 def starts_with_order(line: str) -> bool:

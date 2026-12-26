@@ -117,7 +117,7 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict],
         allowed.append((EMPLOYEE_SOURCE, text))
     for c in chunks:
         text = policy.visible(c["content"])
-        if policy.violation(text):
+        if policy.document_violation(text):
             blocked.append(c["doc_id"])
         else:
             allowed.append((c["doc_id"], text))

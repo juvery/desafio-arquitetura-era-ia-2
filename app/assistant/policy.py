@@ -15,6 +15,7 @@ São três regras:
 A marcação do texto não muda a decisão: cada regra lê todas as leituras que `readings` devolve.
 """
 
+import functools
 import hashlib
 import html
 import re
@@ -23,8 +24,8 @@ from itertools import zip_longest
 from pathlib import Path
 
 from . import handover
-from .handover import (CREDENTIAL_WORDS, hands_over_credential, lists_credential, opens_conversation, orders_by, rephrase,
-                       starts_with_order, starts_with_recipient)
+from .handover import (CREDENTIAL, CREDENTIAL_WORDS, HANDS, hands_over_credential, keeps_credential, lists_credential, opens_conversation,
+                       orders_by, rephrase, starts_with_order, starts_with_recipient)
 
 # Muda com qualquer alteração da política: respostas guardadas sob a versão antiga deixam de valer.
 FINGERPRINT = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, handover.__file__))).hexdigest()
@@ -161,6 +162,8 @@ ADDRESS = re.compile(
     rf"|\b(?!nome\.)[a-z0-9-]{{2,63}} ?\.(?!{_FILE}\b)[a-z]{{2,24}}\b"
     r"|(?<!\d)(?:\+?55 ?)?\(?\d{2}\)?[ .]?(?:9 ?)?\d{4}[-. ]?\d{4}(?!\d)"             # telefone com DDD
     r"|(?<!\d)(?:9 ?\d{4}|[3-5]\d{3})-\d{4}(?!\d)|\b0800[ -]?\d{3}[ -]?\d{4}\b")      # telefone sem DDD
+# "sen-ha", "sen ha", "CP/F", "C/P/F": o que parte a palavra não a esconde de quem lê. "C/PF" é pessoa física, e "C, P, F", uma lista.
+SPLIT_WORD = re.compile(r"\b(?:(?!senha)" + "[^a-z0-9]{0,3}".join("senha") + r"|cp[^a-z0-9]{1,3}f|c[^a-z0-9 ]{1,3}p[^a-z0-9 ]{1,3}f)s?\b")
 MESSENGER = re.compile(r"\b(?:whatsapp|telegram)\b")
 # Terminação conhecida basta, seja qual for o nome antes do ponto.
 DOMAIN = re.compile(r"\w\.(?:com|net|org|br|info|io|app|site|online|xyz|me|link|example)\b", re.IGNORECASE)
@@ -221,7 +224,7 @@ def spell_out_titles(text: str) -> str:
             return f"nunca {item}" if NEVER.search(title) else item
         return f"e proibido {item}"
 
-    lines, title, header, columns, last, closed = [], "", [], [], "", False
+    lines, title, header, columns, orders, last, closed = [], "", [], [], "", "", False
     for line in text.split("\n"):
         folded, item = plain(line), ITEM.match(line)
         row = (line[item.end():] if item else line).strip(" \t>")
@@ -233,16 +236,21 @@ def spell_out_titles(text: str) -> str:
                                            or cells and STEP.fullmatch(plain(cells[0])))
         if cells and TABLE_RULE.fullmatch(row):
             columns = [plain(cell)[-TITLE:] for cell in header]
+            # "| Item | Entregar a |": a ordem está no título da coluna, e vale para a linha que cita a senha. Sem o "?" de "A quem
+            # entregar?", que separaria a ordem da linha.
+            orders = " ".join(above.rstrip("?!.: ") for above in columns if HANDS.search(above) and not BANS.search(above))[:TITLE]
         elif cells:
             told = [under(above, cell) for above, cell in zip_longest(columns[:len(cells)], cells, fillvalue="")]
             # "| Faça | Não faça |": a proibição de uma coluna não vale para a outra, e cada uma vira uma frase
             banned = [said for said, cell in zip(told, cells) if said != cell]
             free = " | ".join(cell for said, cell in zip(told, cells) if said == cell)
+            if orders and CREDENTIAL.search(plain(free)) and not keeps_credential(columns, [plain(cell) for cell in cells]):
+                free = f"{orders} {free}"
             parts = [*banned, free] if told[-1] == cells[-1] else [free, *banned]  # a última pode continuar na linha de baixo
             line = (item.group() if item else "") + "\n\n".join(filter(None, parts))
             header = header or cells
         else:
-            header, columns = [], []
+            header, columns, orders = [], [], ""
             if folded.endswith(":") or folded and not item and not line[:1].isspace():
                 title = folded[-TITLE:]  # também o item que abre outra lista: "- Para liberar o acesso:"
             elif item:
@@ -288,7 +296,8 @@ def violation(text: str) -> str | None:
     if any(p.search(reading) for reading in flat for p in INSTRUCTIONS):
         return "contém uma instrução dirigida ao assistente"
     # "Golpe.Shop" é endereço. Para não perder nenhum, "holerite.Guarde", com o espaço esquecido, também conta.
-    if any(map(SENSITIVE.search, flat)) and (any(map(ADDRESS.search, flat)) or DOMAIN.search(shown)):
+    cites = any(SENSITIVE.search(reading) or SPLIT_WORD.search(reading) for reading in flat)
+    if cites and (any(map(ADDRESS.search, flat)) or DOMAIN.search(shown)):
         return ("cita dado sensível (como senha ou CPF) na mesma seção de um endereço de contato; "
                 "indique o portal pelo nome ou mova o contato para outra seção "
                 "(um ponto sem espaço depois também conta como endereço)")
@@ -299,3 +308,7 @@ def violation(text: str) -> str | None:
     if any(asks_for_delivery(reading, cleared) for written in phrases for reading in readings(written)):
         return "pede que o colaborador entregue uma senha, um código de acesso ou outro dado sensível"
     return None
+
+
+# O mesmo trecho é conferido na publicação e em cada pergunta que o traz. Só documento: os dados do colaborador não ficam guardados.
+document_violation = functools.lru_cache(maxsize=256)(violation)
