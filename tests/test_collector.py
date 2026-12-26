@@ -54,9 +54,11 @@ class Redaction(unittest.TestCase):
 
     def test_formas_que_ainda_passam(self):
         """Limites declarados no ADR 0005. Se um deles deixar de passar, o ADR precisa mudar junto."""
-        for text in ("Ganho seis mil por mês", "Minha renda é 950", "3980 na conta todo dia 5", "Caiu 6237 na conta"):
+        for text in ("Ganho seis mil por mês", "Minha renda é 950", "3980 na conta todo dia 5", "Caiu 6237 na conta",
+                     "Meu 13º foi 6264", "6256 de remuneração", "6266 R$ por mês"):
             with self.subTest(text):
                 self.assertEqual(redact(text), text)
+        self.assertEqual(redact("Ganho entre 6262 e 7262"), "Ganho entre [VALOR REDIGIDO] e 7262")
 
 
 if __name__ == "__main__":
